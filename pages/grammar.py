@@ -60,20 +60,13 @@ colorMap = px.colors.qualitative.Dark24
 # Lazy data loading
 import hashlib
 import os
+from functools import lru_cache
 
 
 from pages.data.umap_background import (
-    plot_cache,
-    create_plot_cache_key,
-    get_cached_umap_plot,
-    GrammarItemsCols,
-    GrammarItemsColsPairs,
-    grammarMeta,
-    Informants,
-    item_presets,
-    labels_dict,
+    grammar_snapshot,
     normalize_tree_selection,
-    compute_umap_background,
+    plot_cache,
 )
 
 def get_grammar_data_cached(regional_mapping=False, include_ai=False):
@@ -107,6 +100,7 @@ def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participant
     """Get the group comparison plot from cache or compute it."""
     # Create cache key from parameters
     key_data = {
+        'database': retrieve_data.current_database().identity,
         'data_shape': data.shape if hasattr(data, 'shape') else len(data),
         'importance_ratings': importance_ratings,
         'value_range': value_range,
@@ -142,11 +136,6 @@ def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participant
 FLAGGED_ITEMS_SINGLE = {'M19', 'J23', 'C14', 'A4', 'E22', 'D12', 'E6', 'C21', 'H4', 'M23', 'L16'}
 FLAGGED_ITEMS_PAIRS  = {'A4-M19', 'C14-J23', 'C21-H4', 'D12-J25', 'E6-G2', 'E22-N22'}
 
-# Load only essential data at startup - defer heavy computations
-# (GrammarItemsCols, GrammarItemsColsPairs, grammarMeta, Informants are imported
-# from pages.data.umap_background above)
-grammarMetaPairs = retrieve_data.getGrammarMeta("item_pairs")
-
 # Create simple empty plots for initial display
 UMAP_Grammar_initialPlot = go.Figure()
 UMAP_Grammar_initialPlot.update_layout(
@@ -161,10 +150,6 @@ itemPlot_Grammar_initialPlot.update_layout(
 )
 
 initial_hoverinfo = construct_initial_hoverinfo(UMAP_Grammar_initialPlot)
-
-# presets
-# item_presets and labels_dict are imported from pages.data.umap_background above
-
 
 ##############
 ## Layout
@@ -302,1512 +287,1524 @@ UmapPlotContainer = dmc.Container([
 
 
 ## Stacks for InformantPlotContainer
-AgeGender = dmc.Stack([
-    dmc.Text("Age/Gender"),
-    dcc.Graph(id="AgeGenderPlotG", figure=getAgeGenderPlot(Informants),style={'height': '200px'})
+def layout(**_):
+    database = retrieve_data.current_database()
+    return _build_layout(database.key, database.identity)
+
+
+@lru_cache(maxsize=4)
+def _build_layout(key, identity):
+    snapshot = grammar_snapshot()
+    Informants = snapshot.informants
+    grammarMeta = snapshot.meta
+    labels_dict = build_preset_multiselect_data(snapshot.presets)
+
+    AgeGender = dmc.Stack([
+        dmc.Text("Age/Gender"),
+        dcc.Graph(id="AgeGenderPlotG", figure=getAgeGenderPlot(Informants),style={'height': '200px'})
+        ])
+
+    MainVarieties = dmc.Stack([
+
+        dmc.Text("Main varieties"),
+        html.Div(id="NationalityPlotContainer", children=[
+        dcc.Graph(id="MainVarietiesPlotG", figure=getMainVarietiesPlot(Informants))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
     ])
 
-MainVarieties = dmc.Stack([
+    Nationality = dmc.Stack([
 
-    dmc.Text("Main varieties"),
-    html.Div(id="NationalityPlotContainer", children=[
-    dcc.Graph(id="MainVarietiesPlotG", figure=getMainVarietiesPlot(Informants))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
+        dmc.Text("Nationality"),
+        html.Div(id="NationalityPlotContainer", children=[
+        dcc.Graph(id="NationalityPlotG", figure=getCategoryHistogramPlot(Informants,"Nationality", True, ""))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
+    ])
 
-Nationality = dmc.Stack([
+    EthnicSID = dmc.Stack([
 
-    dmc.Text("Nationality"),
-    html.Div(id="NationalityPlotContainer", children=[
-    dcc.Graph(id="NationalityPlotG", figure=getCategoryHistogramPlot(Informants,"Nationality", True, ""))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
+        dmc.Text("Ethnic Self-ID"),
+        html.Div(id="EIDPlotContainer", children=[
+        dcc.Graph(id="EIDPlotG", figure=getCategoryHistogramPlot(Informants,"EthnicSelfID", True,""))
+        ], style={'height': 'auto', 'max-height' : '300px','overflowY': 'scroll'}),
+    ])
 
-EthnicSID = dmc.Stack([
+    CountryID = dmc.Stack([
 
-    dmc.Text("Ethnic Self-ID"),
-    html.Div(id="EIDPlotContainer", children=[
-    dcc.Graph(id="EIDPlotG", figure=getCategoryHistogramPlot(Informants,"EthnicSelfID", True,""))
-    ], style={'height': 'auto', 'max-height' : '300px','overflowY': 'scroll'}),
-])
+        dmc.Text("Country (or region) you identify with most"),
+        html.Div(id="CIDPlotContainer", children=[
+        dcc.Graph(id="CIDPlotG", figure=getCategoryHistogramPlot(Informants,"CountryID", True, ""))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
+    ])
 
-CountryID = dmc.Stack([
+    LanguagesHome = dmc.Stack([
 
-    dmc.Text("Country (or region) you identify with most"),
-    html.Div(id="CIDPlotContainer", children=[
-    dcc.Graph(id="CIDPlotG", figure=getCategoryHistogramPlot(Informants,"CountryID", True, ""))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
-
-LanguagesHome = dmc.Stack([
-
-    dmc.Text("Languages used at home"),
-    html.Div(id="LanguagesHomePlotContainer", children=[    dcc.Graph(id="LanguagesHomePlotG", figure=getCategoryHistogramPlot(Informants,"LanguageHome", True, ","))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
+        dmc.Text("Languages used at home"),
+        html.Div(id="LanguagesHomePlotContainer", children=[    dcc.Graph(id="LanguagesHomePlotG", figure=getCategoryHistogramPlot(Informants,"LanguageHome", True, ","))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
+    ])
 
 
-LanguageMother = dmc.Stack([
+    LanguageMother = dmc.Stack([
 
-    dmc.Text("Mother's Native Language"),
-    html.Div(id="LanguagesMotherPlotContainer", children=[
-    dcc.Graph(id="LanguagesMotherPlotG", figure=getCategoryHistogramPlot(Informants,"LanguageMother", True, ","))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
+        dmc.Text("Mother's Native Language"),
+        html.Div(id="LanguagesMotherPlotContainer", children=[
+        dcc.Graph(id="LanguagesMotherPlotG", figure=getCategoryHistogramPlot(Informants,"LanguageMother", True, ","))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
+    ])
 
-LanguageFather = dmc.Stack([
+    LanguageFather = dmc.Stack([
 
-    dmc.Text("Father's Native Language"),
-    html.Div(id="LanguagesFatherPlotContainer", children=[
-    dcc.Graph(id="LanguagesFatherPlotG", figure=getCategoryHistogramPlot(Informants,"LanguageFather", True, ","))
-    ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
-])
+        dmc.Text("Father's Native Language"),
+        html.Div(id="LanguagesFatherPlotContainer", children=[
+        dcc.Graph(id="LanguagesFatherPlotG", figure=getCategoryHistogramPlot(Informants,"LanguageFather", True, ","))
+        ], style={'height': 'auto', 'max-height' : '300px', 'overflowY': 'scroll'}),
+    ])
 
-PrimarySchool = dmc.Stack([
+    PrimarySchool = dmc.Stack([
     
-        dmc.Text("Primary School"),
-        dcc.Graph(id="PrimarySchoolPlotG", figure=getCategoryHistogramPlot(Informants,"PrimarySchool",True))
+            dmc.Text("Primary School"),
+            dcc.Graph(id="PrimarySchoolPlotG", figure=getCategoryHistogramPlot(Informants,"PrimarySchool",True))
 
-])
+    ])
 
-SecondarySchool = dmc.Stack([
+    SecondarySchool = dmc.Stack([
     
-        dmc.Text("Secondary School"),
-        dcc.Graph(id="SecondarySchoolPlotG", figure=getCategoryHistogramPlot(Informants,"SecondarySchool",True))
+            dmc.Text("Secondary School"),
+            dcc.Graph(id="SecondarySchoolPlotG", figure=getCategoryHistogramPlot(Informants,"SecondarySchool",True))
 
-])
-Qualifications = dmc.Stack([
+    ])
+    Qualifications = dmc.Stack([
     
-        dmc.Text("Highest Qualification"),
-        dcc.Graph(id="QualiPlotG", figure=getCategoryHistogramPlot(Informants,"Qualifications",True))
+            dmc.Text("Highest Qualification"),
+            dcc.Graph(id="QualiPlotG", figure=getCategoryHistogramPlot(Informants,"Qualifications",True))
 
-])
+    ])
 
-YearsLivedOutside = dmc.Stack([
+    YearsLivedOutside = dmc.Stack([
     
-        dmc.Text("Years lived outside home country"),
-        dcc.Graph(id="YLOPlotG", figure=getFloatHistogramPlot(Informants,"YearsLivedOutside"))
+            dmc.Text("Years lived outside home country"),
+            dcc.Graph(id="YLOPlotG", figure=getFloatHistogramPlot(Informants,"YearsLivedOutside"))
 
-])
+    ])
 
-YearsLivedOtherE = dmc.Stack([
+    YearsLivedOtherE = dmc.Stack([
     
-        dmc.Text("Years lived in other English-speaking countries"),
-        dcc.Graph(id="YLOEPlotG", figure=getFloatHistogramPlot(Informants,"YearsLivedOtherEnglish"))
+            dmc.Text("Years lived in other English-speaking countries"),
+            dcc.Graph(id="YLOEPlotG", figure=getFloatHistogramPlot(Informants,"YearsLivedOtherEnglish"))
 
-])
+    ])
 
-RatioMainVariety = dmc.Stack([
+    RatioMainVariety = dmc.Stack([
     
-        dmc.Text("Ratio Main Variety"),
-        dcc.Graph(id="RatioMainVarietyPlotG", figure=getFloatHistogramPlot(Informants,"RatioMainVariety"))
+            dmc.Text("Ratio Main Variety"),
+            dcc.Graph(id="RatioMainVarietyPlotG", figure=getFloatHistogramPlot(Informants,"RatioMainVariety"))
 
-])
+    ])
 
-PIAccordion = dmc.Accordion(
-    children=[
-        dmc.AccordionItem(
-            [
-                dmc.AccordionControl(
-                    "Languages",
-                ),
-                dmc.AccordionPanel(
-                    children=[
-                        LanguagesHome,
-                        dmc.Divider(),
-                        LanguageMother,
-                        dmc.Divider(),
-                        LanguageFather
-                    ]
-                    ),
-            ],
-            value="languages",
-        ),
-        dmc.AccordionItem(
-            [
-                dmc.AccordionControl(
-                    "Regions & Identification",
-                ),
-                dmc.AccordionPanel(children=[
-                    Nationality,
-                    dmc.Divider(),
-                    EthnicSID,
-                    dmc.Divider(),
-                    CountryID
-                ]
-                ),
-            ],
-            value="seldif",
-        ),
-    ], variant="default"
-)
-
-InformantsGrid = html.Div(children = [
-    # View toggle switch at the top
-    dmc.Group([
-        dmc.SegmentedControl(
-            id="informants-view-toggle",
-            data=[
-                {"value": "plots", "label": "Plot"},
-                {"value": "table", "label": "Table"},
-            ],
-            value="table",
-            color="blue",
-            size="sm"
-        ),
-    ], justify="center", mb="lg"),
-    
-    # Table view (default)
-    html.Div(
-        id="informants-table-view",
-        children=[
-            dmc.Stack([
-                dmc.Group([
-                    dmc.Text("Participant Data Table", fw=700),
-                    dmc.Button(
-                        "Download Table Data",
-                        id="download-informants-table-button",
-                        size="xs",
-                        variant="light",
-                        leftSection=DashIconify(icon="tabler:download", width=16)
-                    ),
-                ], justify="space-between", mb="xs"),
-                
-                # Column selection checkboxes
-                dmc.Accordion(
-                    children=[
-                        dmc.AccordionItem(
-                            [
-                                dmc.AccordionControl("Select Columns to Display", style={"fontSize": "14px"}),
-                                dmc.AccordionPanel(
-                                    dmc.Stack(gap="xs", children=[
-                                        dmc.Group([
-                                            dmc.Button("Select All", id="select-all-columns-button", size="xs", variant="outline"),
-                                            dmc.Button("Deselect All", id="deselect-all-columns-button", size="xs", variant="outline"),
-                                            dmc.Button("Reset to Default", id="reset-default-columns-button", size="xs", variant="outline", color="blue"),
-                                        ], mb="xs"),
-                                        dmc.CheckboxGroup(
-                                            id="informants-columns-checkbox",
-                                            children=[
-                                                dmc.Grid([
-                                                    dmc.GridCol(dmc.Checkbox(label=col.replace("_", " ").replace("ID", " ID").replace("Occup", "Occupation").replace("Quali", "Qualification"), 
-                                                                            value=col, size="xs"), span=3)
-                                                    for col in ['Age', 'Gender', 'MainVariety', 'MainVariety_Original', 'AdditionalVarieties',
-                                                               'YearsLivedInMainVariety', 'RatioMainVariety', 'CountryCollection', 'Year',
-                                                               'Nationality', 'EthnicSelfID', 'CountryID', 'YearsLivedOutside', 
-                                                               'YearsLivedInside', 'YearsLivedOtherEnglish', 'LanguageHome',
-                                                               'LanguageFather', 'LanguageMother', 'Qualifications',
-                                                               'QualiMother', 'QualiFather', 'QualiPartner',
-                                                               'PrimarySchool', 'SecondarySchool', 'Occupation', 'OccupMother', 'OccupFather',
-                                                               'OccupPartner'] if col in Informants.columns
-                                                ])
-                                            ],
-                                            value=['Age', 'Gender', 'MainVariety','MainVariety_Original','AdditionalVarieties',
-                                                               'YearsLivedInMainVariety', 'RatioMainVariety', 'CountryCollection', 'Year','LanguageHome',
-                                                               'LanguageFather', 'LanguageMother'],
-                                            persistence=persist_UI,
-                                            persistence_type=persistence_type
-                                        )
-                                    ])
-                                ),
-                            ],
-                            value="column-selection",
-                        ),
-                    ],
-                    variant="contained",
-                    mb="xs"
-                ),
-            ], gap="xs", mb="xs", style={"backgroundColor": "#f8f9fa", "padding": "8px", "borderRadius": "4px", "border": "1px solid #e9ecef","display": "flex","flex-direction":"column"}),
-            
-            # Table will be updated by callback
-            dag.AgGrid(
-                id="informants-table",
-                rowData=[],  # Initialize empty for performance
-                        columnDefs=[
-                            {
-                                "field": col, 
-                                "headerName": col.replace("ID", " ID").replace("_", " ").replace("Occup", "Occupation").replace("Quali", "Qualification").replace("Ethnic", "Ethnic "),
-                                "filter": "agTextColumnFilter", 
-                                "sortable": True,
-                                "resizable": True,
-                                "minWidth": 120 if "Language" in col or "Variety" in col else 100,
-                                "flex": 1,
-                                "cellStyle": {"textAlign": "left"},
-                                "headerTooltip": f"Click to sort by {col}. Use filter below to search."
-                            } 
-                            for col in ['InformantID', 'Age', 'Gender', 'MainVariety', 'Year'] if col in Informants.columns
-                        ],
-                        defaultColDef={
-                            "filter": "agTextColumnFilter",
-                            "sortable": True,
-                            "resizable": True,
-                            "minWidth": 100,
-                            "flex": 1,
-                            "headerTooltip": "Click header to sort, drag borders to resize, use filter below to search"
-                        },
-                        className="ag-theme-quartz compact",
-                        columnSize="autoSize",
-                        style={"flex": "1"},
-                        dashGridOptions={
-                            "suppressMenuHide": True,
-                            "animateRows": True,
-                            "enableRangeSelection": True,
-                            "pagination": True,
-                            "paginationPageSize": 30,
-                            "headerHeight": 30,
-                            "suppressColumnVirtualisation": True,
-                            "enableBrowserTooltips": True,
-                            "tooltipShowDelay": 500
-                        }
-                )
-        ],
-        style={"display": "block"}
-    ),
-    html.Div(
-        id="informants-plot-view",
-        children=[
-            dmc.Card(children=[
-                dmc.CardSection(children=[
-                    dmc.Image(src='../assets/img/UB_logo.png',styles={"root" : {"width":"100px","height":"100px","float":"right","margin-bottom":"10px"}}),
-                    dmc.Text("University of Bamberg",size="xl",styles={"root":{"line-height":"1.1"}}),
-                    dmc.Text("Chair of English Linguistics",size="sm",styles={"root":{"padding-bottom":"10px"}}),
-                    dmc.Text("Bamberg Survey of Language Variation and Change",fw=700,size="sm"),
-                    dmc.Text("Participant Information Sheet",size="sm"),
-                    dmc.Divider(styles={"root":{"margin-top":"20px"}}),
-                ],styles={"section":{"margin":"20px"}}),
-                dmc.CardSection(children=[
-                    dmc.Grid(children=[ 
-                        # "Personal Information" & "Location Timeline"
-                        dmc.GridCol(children=[
-                            dmc.Card(children=[
-                                dmc.Text("Personal Information",fw=700),
-                                AgeGender,
-                                dmc.Divider(),
-                                MainVarieties,
-                                dmc.Divider(),
-                                PIAccordion,
-                                ],
-                                withBorder=True,
-                                shadow="sm",
-                                radius="md"),
-                            dmc.Card(children=[
-                                dmc.Text("Location Timeline",fw=500),
-                                YearsLivedOutside,
-                                dmc.Divider(),
-                                YearsLivedOtherE,
-                                dmc.Divider(),
-                                RatioMainVariety],
-                                withBorder=True,
-                                shadow="sm",
-                                radius="md")
-                            ],span=6),
-                        # "Education Profile"
-                        dmc.GridCol(children=[
-                            dmc.Card(children=[
-                                dmc.Text("Education Profile",fw=500),
-                                PrimarySchool,
-                                dmc.Divider(),
-                                SecondarySchool,
-                                dmc.Divider(),
-                                Qualifications],
-                                withBorder=True,
-                                shadow="sm",
-                                radius="md"),
-                            ],span=6),
-                    ])
-                ],styles={"section":{"margin-left":"20px","margin-right":"20px","margin-bottom":"20px"}}),
-            ],withBorder=True,shadow="sm",radius="md",style={
-                "maxHeight": "calc(100vh - 190px)",
-                "overflowY": "auto",
-                "overflowX": "hidden"
-            })
-        ],
-        style={"display": "none"}
-    )
-])
-
-################
-
-
-ItemPlotContainer = dmc.Container([dmc.Grid(children=[
-            dmc.GridCol(children=[
-                dmc.Group([
-                    dmc.Button(
-                        "Download plot data",
-                        id="download-item-plot-data-button",
-                        size="xs",
-                        variant="light",
-                        leftSection=DashIconify(icon="tabler:download", width=14),
-                        disabled=True,
-                    ),
-                ], justify="flex-end", mt="xs", mb="xs"),
-                dcc.Graph(id="ItemFig", figure=itemPlot_Grammar_initialPlot, style={'height': 'calc(100vh - 250px)'}, config={
-                    'responsive': True,
-                    'toImageButtonOptions': {
-                        'format': 'svg',
-                        'filename': 'item_plot',
-                        'scale': 1
-                    }
-                })
-            ],span=12),
-        ])        
-    ], fluid=True)
-
-InformantsPlotContainer = InformantsGrid
-
-
-
-GrammarPlots = dmc.Container([
-    dmc.Title("Grammar Items", order = 2),
-    dmc.Text("Plots of sentences, etc."),
-], fluid=True)
-
-# Add Leiden clustering container
-LeidenClusterContainer = dmc.Container([
-    dmc.Grid(children=[
-        dmc.GridCol(children=[
-            dmc.Card(children=[
-                dcc.Graph(id="leiden-cluster-fig", style={'height': '70vh'})
-            ], withBorder=True,
-            shadow="sm",
-            radius="md")
-        ],span=8),
-        dmc.GridCol(children=[
-            dmc.Card(children=[
-                dmc.Stack([
-                    dmc.Text("Cluster Statistics", fw=700, mb=10),
-                    html.Div(id="cluster-stats-table"),
-                    dmc.Divider(),
-                    dmc.Text("Selected Cluster Details", fw=700, mb=10),
-                    html.Div(id="cluster-details-table")
-                ])
-            ], withBorder=True,
-            shadow="sm",
-            radius="md")
-        ],span=4),
-    ])        
-], fluid=True)
-
-# accordion items for reuse
-
-
-
-
-# Add Leiden settings accordion after umapGroupCompAccordion
-leidenSettingsAccordion = dmc.AccordionItem(
-    [
-        dmc.AccordionControl(
-            "Leiden clustering settings",
-            icon=DashIconify(
-                icon="tabler:cluster",
-                color="#1f77b4",
-                width=20,
-            ),
-        ),
-        dmc.AccordionPanel(
-            dmc.Stack(gap='xl',children=[
-                dmc.Text("Leiden Clustering Parameters:"),
-                dmc.Text("Resolution (higher values = more clusters)"),
-                dmc.Slider(
-                    id="leiden-resolution",
-                    value=1.0,
-                    min=0.1,
-                    max=2.0,
-                    step=0.1,            
-                    marks=[
-                        {"value": 0.5, "label": "0.5"},
-                        {"value": 1.0, "label": "1.0"},
-                        {"value": 1.5, "label": "1.5"},
-                        {"value": 2.0, "label": "2.0"},
-                    ],
-                    persistence=persist_UI,
-                    persistence_type=persistence_type
-                ),
-                dmc.Text("Similarity Threshold (minimum similarity for connections)"),
-                dmc.Slider(
-                    id="similarity-threshold",
-                    value=0.5,
-                    min=0.1,
-                    max=0.9,
-                    step=0.05,            
-                    marks=[
-                        {"value": 0.1, "label": "0.1"},
-                        {"value": 0.5, "label": "0.5"},
-                        {"value": 0.9, "label": "0.9"},
-                    ],
-                    persistence=persist_UI,
-                    persistence_type=persistence_type
-                ),
-                dmc.Select(
-                    label="Color points by",
-                    id="leiden-color-dropdown",
-                    value="cluster",
-                    data=[
-                        {"value": "cluster", "label": "Cluster"},
-                        {"value": "variety", "label": "Variety"},
-                        {"value": "gender", "label": "Gender"},
-                    ],
-                    allowDeselect=False,
-                    persistence=persist_UI, 
-                    persistence_type=persistence_type
-                ),
-                dmc.Switch(
-                    id="leiden-pca-switch",
-                    label="Apply PCA before clustering",
-                    checked=True,
-                    persistence=persist_UI, 
-                    persistence_type=persistence_type
-                ),
-                dmc.NumberInput(
-                    id="leiden-pca-components",
-                    label="Number of PCA components",
-                    value=10,
-                    min=2,
-                    max=50,
-                    step=1,
-                    persistence=persist_UI, 
-                    persistence_type=persistence_type
-                ),
-                dmc.Text("Note: PCA is applied for dimensionality reduction before clustering and for visualization. Higher similarity thresholds result in sparser networks and potentially more clusters.", 
-                         size="sm", 
-                         c="dimmed")
-            ])
-        ),
-    ],
-    value="LeidenSettings",
-)
-
-#filter informants accordion
-informantSelectionAccordion = dmc.AccordionItem(
-    [
-        dmc.AccordionControl(
-            dmc.Group([
-                DashIconify(icon="tabler:users-group", color="#1f77b4", width=18),
-                dmc.Text("Participants", fw=500, size="sm"),
-                dmc.Badge("0", id="participants-badge", color="blue", variant="filled", size="sm")
-            ], gap="xs"),
-        ),
-        dmc.AccordionPanel(
-            dmc.Stack(gap='md', children=[
-                # --- Participants tree and buttons at the top ---
-                dmc.Group(children=[
-                    dmc.Button("Select All", id='select-all-participants', size="xs", variant="outline"),
-                    dmc.Button("Deselect All", id='deselect-all-participants', size="xs", variant="outline"),
-                ], mb="xs"),
-                html.Div(id="lasso-selection-buttons", children=[
-                    dmc.Group(children=[
-                        dmc.Button(
-                            "Select Lasso",
-                            id='select-only-lasso-participants',
-                            size="xs",
-                            variant="outline",
-                            disabled=True,
-                            leftSection=DashIconify(icon="tabler:lasso", width=16),
-                        ),
-                        dmc.Button(
-                            "Deselect Lasso",
-                            id='deselect-selected-participants',
-                            size="xs",
-                            variant="outline",
-                            disabled=True,
-                            leftSection=DashIconify(icon="tabler:lasso-off", width=16),
-                        ),
-                    ], mb="xs", wrap="wrap", gap="xs"),
-                ]),  # Visible by default (UMAP is default now)
-                
-                # Regional mapping switch
-                dmc.Group([
-                    dmc.Switch(
-                        id='regional-mapping-switch',
-                        label="Advanced regional mapping",
-                        size="sm",
-                        checked=False,
-                    )
-                ], mb="sm"),
-                
-                # AI participants switch
-                dmc.Group([
-                    dmc.Switch(
-                        id='include-ai-switch',
-                        label="Include AI-generated participants",
-                        size="sm",
-                        checked=False,
-                    )
-                ], mb="sm"),
-                
-                # Batch Operations - Quick Selection
-                dmc.Accordion(
-                    children=[
-                        dmc.AccordionItem(
-                            [
-                                dmc.AccordionControl("Quick Selection", style={"fontSize": "12px"}),
-                                dmc.AccordionPanel(
-                                    dmc.Stack(gap="xs", children=[
-                                        dmc.Text("Variety:", size="xs", fw=600, c="dimmed"),
-                                        dmc.Group(children=[
-                                            dmc.Button("ENL", id='batch-select-enl', size="xs", variant="light"),
-                                            dmc.Button("ESL", id='batch-select-esl', size="xs", variant="light"),
-                                            dmc.Button("EFL", id='batch-select-efl', size="xs", variant="light"),
-                                            dmc.Button("Balanced Per Variety", id='batch-select-equal-per-variety', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                        dmc.Text("Age:", size="xs", fw=600, c="dimmed"),
-                                        dmc.Group(children=[
-                                            dmc.Button("18-25", id='batch-select-age-18-25', size="xs", variant="light"),
-                                            dmc.Button("26-35", id='batch-select-age-26-35', size="xs", variant="light"),
-                                            dmc.Button("36-50", id='batch-select-age-36-50', size="xs", variant="light"),
-                                            dmc.Button("50+", id='batch-select-age-50plus', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                        dmc.Text("Gender:", size="xs", fw=600, c="dimmed"),
-                                        dmc.Group(children=[
-                                            dmc.Button("Female", id='batch-select-female', size="xs", variant="light"),
-                                            dmc.Button("Male", id='batch-select-male', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                        dmc.Group(children=[
-                                            dmc.Button("Balanced", id='batch-select-balanced', size="xs", variant="light"),
-                                            dmc.Button("Balanced Per Variety", id='batch-select-balanced-per-variety', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                        dmc.Text("Missing data:", size="xs", fw=600, c="dimmed"),
-                                        dmc.Group(children=[
-                                            dmc.Button("0%", id='batch-select-missing-0', size="xs", variant="light"),
-                                            dmc.Button("<1%", id='batch-select-missing-1', size="xs", variant="light"),
-                                            dmc.Button("<2%", id='batch-select-missing-2', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                        dmc.Text("Modify current selection:", size="xs", fw=600, c="dimmed"),
-                                        dmc.Group(children=[
-                                            dmc.Button("Balance by variety", id='balance-current-varieties', size="xs", variant="light"),
-                                        ], gap="xs", mb="xs"),
-                                    ])
-                                ),
-                            ],
-                            value="batch-ops",
-                        ),
-                    ],
-                    variant="contained",
-                    mb="xs"
-                ),
-                dmc.Tree(id='participantsTree', data=drawParticipantsTree(Informants), checkboxes=True, checked=[]),
-                # --- Nested Accordion for filters ---
-                dmc.Accordion(
-                    children=[
-                        dmc.AccordionItem(
-                            [
-                                dmc.AccordionControl(
-                                    dmc.Text("Advanced Filters", size="xs", fw=500)
-                                ),
-                                dmc.AccordionPanel(
-                                    dmc.Stack(gap='sm', children=[
-                                        dmc.CheckboxGroup(
-                                            id="checkbox-grammar-filter-gender",
-                                            label="Gender:",
-                                            size="xs",
-                                            children=dmc.Group([
-                                                dmc.Checkbox(label="F", value="Female", size="xs"),
-                                                dmc.Checkbox(label="M", value="Male", size="xs"),
-                                                dmc.Checkbox(label="NB", value="Non-binary", size="xs"),
-                                                dmc.Checkbox(label="NA", value="NA", size="xs"),
-                                            ], gap="xs"),
-                                            value=["Female", "Male", "Non-binary", "NA"],
-                                            persistence=persist_UI, persistence_type=persistence_type
-                                        ),
-                                        dmc.Stack(gap="xs", children=[
-                                            dmc.Group([
-                                                dmc.Text("Age:", size="xs", fw=500),
-                                                dmc.Checkbox(
-                                                    id="checkbox-grammar-filter-age-missing",
-                                                    label="Include NA",
-                                                    value=True,
-                                                    size="xs",
-                                                    persistence=persist_UI, persistence_type=persistence_type
-                                                ),
-                                            ], justify="space-between"),
-                                            dmc.RangeSlider(
-                                                id="rangeslider-grammar-filter-age",
-                                                min=0,
-                                                max=100,
-                                                step=1,
-                                                size="xs",
-                                                marks=[{"value": 0, "label": "0"},
-                                                       {"value": 110, "label": "110"}],
-                                                value=[0, 110],
-                                                persistence=persist_UI, persistence_type=persistence_type,
-                                                mb="md"
-                                            ),
-                                        ]),
-                                        dmc.Stack(gap="xs", children=[
-                                            dmc.Group([
-                                                dmc.Text("Variety ratio:", size="xs", fw=500),
-                                                dmc.Checkbox(
-                                                    id="checkbox-grammar-filter-ratio-missing",
-                                                    label="Include NA",
-                                                    value=True,
-                                                    size="xs",
-                                                    persistence=persist_UI, persistence_type=persistence_type,
-                                                    mb="md"
-                                                ),
-                                            ], justify="space-between"),
-                                            dmc.Text("Years in main variety / age", size="xs", c="dimmed"),
-                                            dmc.RangeSlider(
-                                                id="rangeslider-grammar-filter-ratio",
-                                                min=0,
-                                                max=100,
-                                                step=1,
-                                                size="xs",
-                                                marks=[{"value": 0, "label": "0%"},
-                                                       {"value": 50, "label": "50%"},
-                                                       {"value": 100, "label": "100%"}],
-                                                value=[20, 100],
-                                                persistence=persist_UI, persistence_type=persistence_type
-                                            ),
-                                        ]),
-                                        dmc.MultiSelect(
-                                            id="multiselect-grammar-filter-mainvariety",
-                                            label="Main Variety:",
-                                            size="xs",
-                                            data=[{"label": v, "value": v} for v in sorted(Informants["MainVariety"].dropna().unique())],
-                                            value=sorted(Informants["MainVariety"].dropna().unique()),
-                                            clearable=False,
-                                            persistence=persist_UI, persistence_type=persistence_type
-                                        ),
-                                        dmc.Button(
-                                            'Apply Filters',
-                                            id='apply-grammar-filters',
-                                            size="xs",
-                                            variant="light",
-                                            fullWidth=True,
-                                            loaderProps={"type": "dots"}
-                                        ),
-                                    ])
-                                ),
-                            ],
-                            value="filters",
-                        ),
-                    ],
-                    variant="contained",
-                    radius="md",
-                    value=[],  # Closed by default for cleaner initial view
-                ),
-            ])
-        ),
-    ],
-    value="LoadData",
-)
-itemSelectionAccordion = dmc.AccordionItem(
-            [
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:list-check", color="#2f9e44", width=18),
-                        dmc.Text("Grammar Items", fw=500, size="sm"),
-                        dmc.Badge("0", id="items-badge", color="green", variant="filled", size="sm")
-                    ], gap="xs"),
-                ),
-                dmc.AccordionPanel(
-                    dmc.Stack(gap='md',children=[
-                        # Select All / Deselect All buttons at the top
-                        dmc.Group(children=[
-                            dmc.Tooltip(
-                                dmc.Button("Select All", id='select-all-grammar-items', size="xs", variant="outline"),
-                                label="Select all grammar items in the current tree",
-                                position="top", withArrow=True, openDelay=400,
-                            ),
-                            dmc.Tooltip(
-                                dmc.Button("Deselect All", id='deselect-all-grammar-items', size="xs", variant="outline"),
-                                label="Deselect all grammar items",
-                                position="top", withArrow=True, openDelay=400,
-                            ),
-                        ], mb="4px"),
-                        dmc.Group(children=[
-                            dmc.Tooltip(
-                                dmc.Button([
-                                    DashIconify(icon="tabler:filter-x", width=14),
-                                    " Flagged"
-                                ],
-                                    id="grammar_deselect_problematic",
-                                    variant="outline",
-                                    size="xs"
-                                ),
-                                label="Deselect items flagged for potential issues (currency variants, deviant renderings). See Documentation for details.",
-                                position="top", withArrow=True, openDelay=400, multiline=True, w=280,
-                            ),
-                            dmc.Tooltip(
-                                dmc.Button([
-                                    DashIconify(icon="tabler:filter-x", width=14),
-                                    " Non-twin items"
-                                ],
-                                    id="grammar_toggle_written_only",
-                                    variant="outline",
-                                    size="xs"
-                                ),
-                                label="Deselect items that only appear in the written section, i.e. items without a counterpart in the spoken section",
-                                position="top", withArrow=True, openDelay=400, multiline=True, w=280,
-                            ),
-                            dmc.Tooltip(
-                                dmc.Button([
-                                    DashIconify(icon="tabler:filter-x", width=14),
-                                    " Currency/Unit"
-                                ],
-                                    id="grammar_toggle_currency",
-                                    variant="outline",
-                                    size="xs"
-                                ),
-                                label="Deselect items involving currency or unit measurements (M19, J23, C21, C14, A4, H4), which vary by region",
-                                position="top", withArrow=True, openDelay=400, multiline=True, w=280,
-                            ),
-                        ], mb="xs"),
-                        dmc.Text(
-                            "💡 Tip: Use the 'Grammar Items' tab to browse and select items more easily using the interactive table.",
-                            size="sm",
-                            c="dimmed",
-                            style={"fontStyle": "italic", "marginBottom": "8px"}
-                        ),
-                        html.Div([
-                            dmc.Tree(
-                                id='grammarItemsTree',
-                                data=drawGrammarItemsTree(grammarMeta,pairs=False), 
-                                checkboxes=True, 
-                                checked=[],
-
-                            )
-                        ],
-                        
-                        className="grammar-tree-wrapper",
-                        ),
-                        dmc.MultiSelect(label="Select a Preset:",
-                            placeholder="Select one or more presets",
-                            id="grammar-items-preset",
-                            value=[],
-                            data=labels_dict,
-                            searchable=True,
-                            clearable=True,
-                            nothingFoundMessage="Nothing found...",
-                            size="xs",
-                            style={"flex": 1},
-                            comboboxProps={"position": "bottom"},
-                            persistence=persist_UI,persistence_type=persistence_type),
-                        # Use a wrapper div with custom CSS class
-                        # Advanced item options sub-accordion
-                        dmc.Accordion(
-                            children=[
-                                dmc.AccordionItem(
-                                    [
-                                        dmc.AccordionControl(
-                                            dmc.Text("Advanced Options", size="xs", fw=500)
-                                        ),
-                                        dmc.AccordionPanel(
-                                            dmc.Stack(gap='sm', children=[
-                                                dmc.Switch(
-                                                    id="grammar-type-switch",
-                                                    label="Use item difference (spoken-written)",
-                                                    description="Use difference between item pairs, instead of raw ratings",
-                                                    checked=False,
-                                                    persistence=persist_UI,
-                                                    persistence_type=persistence_type,
-                                                    size="sm",
-                                                ),
-                                                dmc.Switch(
-                                                    id="use-perceptual-scale-switch",
-                                                    label="Use perceptual scale",
-                                                    description="Convert 0–5 ratings to perceptual percentages: 0→0%, 1→11%, 2→27%, 3→67%, 4→83%, 5→100%",
-                                                    checked=False,
-                                                    disabled=False,
-                                                    persistence=persist_UI,
-                                                    persistence_type=persistence_type,
-                                                    size="sm",
-                                                ),
-                                                dmc.Switch(
-                                                    id="use-imputed-data-switch",
-                                                    label="Use imputed data",
-                                                    description="Toggle between imputed and raw data. UMAP always uses imputed data.",
-                                                    checked=False,
-                                                    persistence=persist_UI,
-                                                    persistence_type=persistence_type,
-                                                    size="sm",
-                                                ),
-
-                                            ])
-                                        ),
-                                    ],
-                                    value="advanced-item-options",
-                                ),
-                            ],
-                            variant="contained",
-                            radius="md",
-                            value=[],  # Closed by default
-                        ),
-                    ])
-                ),
-            ],
-            value="LoadItems",
-        )
-umapSettingsAccordion = dmc.AccordionItem(
-            [
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:radar", width=18),
-                        dmc.Text("UMAP Settings", fw=500, size="sm"),
-                    ], gap="xs"),
-                ),
-                dmc.AccordionPanel(
-                    dmc.Stack(gap='md',children=[
-                        dmc.Select(
-                            label="Color:",
-                            id="umap-color-dropdown",
-                            value="Variety",
-                            data=[
-                                {"value": "Variety", "label": "Variety"},
-                                {"value": "Variety type", "label": "Variety type"},
-                                {"value": "Gender", "label": "Gender"},
-                            ],
-                            size="xs",
-                            allowDeselect=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Checkbox(
-                            id="umap-size-by-purity", label="Size points by neighbourhood purity",
-                            size="xs", checked=False,
-                        ),
-                        dmc.Select(
-                            label="Distance metric:",
-                            id="umap-distance-metric-dropdown",
-                            value="cosine",
-                            data=[
-                                {"value": "cosine", "label": "Cosine"},
-                                {"value": "euclidean", "label": "Euclidean"},
-                                {"value": "manhattan", "label": "Manhattan"},
-                            ],
-                            size="xs",
-                            allowDeselect=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Select(
-                            id="umap-standardize-checkbox",
-                            label="Normalize participant ratings:",
-                            data=[
-                                {"value": "none", "label": "No normalization"},
-                                {"value": "mean_center", "label": "Mean center (subject-wise)"},
-                                {"value": "mean_center_col", "label": "Mean center (item-wise)"},
-                                {"value": "residuals", "label": "Double mean center (item-wise + subject-wise)"},
-                                {"value": "zscore", "label": "Z-score (subject-wise)"},
-                                {"value": "zscore_col", "label": "Z-score (item-wise)"},
-                                {"value": "l2", "label": "L2-normalization (subject-wise)"},
-                                {"value": "mean_l2", "label": "Mean center + L2-normalization (subject-wise)"},
-                            ],
-                            value="none",
-                            size="xs",
-                            allowDeselect=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Checkbox(
-                            id="umap-densemap-checkbox",
-                            label="Use density-preserving embedding (DensMAP)",
-                            size="sm",
-                            checked=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        html.Div(id="umap-dens-lambda-container", style={"display": "none", "marginBottom": "12px"}, children=[
-                            dmc.Stack(gap="xs",mb="md", children=[
-                                dmc.Text("DensMAP lambda:", size="xs"),
-                                dmc.Slider(
-                                    id="umap-dens-lambda-slider",
-                                    value=2.0,
-                                    min=0.1,
-                                    max=10.0,
-                                    step=0.1,
-                                    size="xs",
-                                    marks=[
-                                        {"value": 1, "label": "1"},
-                                        {"value": 5, "label": "5"},
-                                        {"value": 10, "label": "10"},
-                                    ],
-                                    persistence=persist_UI, persistence_type=persistence_type
-                                ),
-                            ]),
-                        ]),
-                        dmc.Checkbox(
-                            id="umap-3d-checkbox",
-                            label="3D UMAP (experimental — lasso selection unavailable)",
-                            size="sm",
-                            checked=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Checkbox(
-                            id="umap-4d-checkbox",
-                            label="4D UMAP — two linked scatter plots (dims 1&2 and 3&4)",
-                            size="sm",
-                            checked=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Checkbox(
-                            id="umap-kde-contours-checkbox",
-                            label="Show binned density contours for varieties (2D)",
-                            size="sm",
-                            checked=False,
-                            persistence=persist_UI, persistence_type=persistence_type
-                        ),
-                        dmc.Text(
-                            "Contour levels are computed in embedding space. Without DensMAP, standard UMAP may distort high-dimensional densities.",
-                            size="xs",
-                            c="dimmed",
-                        ),
-                        dmc.Text("UMAP Hyperparameters:", size="xs", fw=600, c="dimmed", mt="xs"),
-                        dmc.Stack(gap="xs", mb="md", children=[
-                            dmc.Text("Number of neighbours:", size="xs"),
-                            dmc.Slider(id="UMAP_neighbours",value=25,min=0,max=100,step=1,
-                                size="xs",
-                                marks=[
-                                    {"value": 25, "label": "25"},
-                                    {"value": 50, "label": "50"},
-                                    {"value": 75, "label": "75"},
-                                ],
-                                persistence=persist_UI,persistence_type=persistence_type),
-                        ]),
-                        dmc.Stack(gap="xs", mb="md", children=[
-                            dmc.Text("Minimal distance:", size="xs"),
-                            dmc.Slider(id="UMAP_mindist",value=0.1,min=0,max=0.99,step=0.05,
-                                size="xs",
-                                marks=[
-                                    {"value": 0, "label": "0"},
-                                    {"value": 0.5, "label": "0.5"},
-                                    {"value": 0.99, "label": "0.99"},
-                                ],
-                                persistence=persist_UI,persistence_type=persistence_type),
-                        ]),
-                    ])
-                ),
-            ],
-            value="PlotSettings",
-        )
-itemPlotSettingsAccordion = dmc.AccordionItem([
-    dmc.AccordionControl(
-        dmc.Group([
-            DashIconify(icon="tabler:settings", width=18),
-            dmc.Text("Plot Settings", fw=500, size="sm"),
-        ], gap="xs"),
-    ),
-    dmc.AccordionPanel(
-        dmc.Stack(gap='md',children=[
-            dmc.Select(
-                label="Plot mode:",
-                id="items-plot-mode",
-                value="normal",
-                data=[
-                    {"value":"normal","label":"Mean (95% CI)"},
-                    {"value":"split_by_variety","label":"Mean (95% CI - split varieties)"},
-                    {"value":"twin_means","label":"Mean (written-spoken comparison)"},
-                    {"value":"diverging","label":"Diverging stacked bars"},
-                    {"value":"informant_boxplot","label":"Informant mean of selected items (boxplot)"},
-                    {"value":"correlation_matrix","label":"Correlation matrix"},
-                    {"value":"missing_values_heatmap","label":"Missing values heatmap"},
-                    {"value":"twin_correlation","label":"Twin correlation","disabled":True},
-                ],
-                size="xs",
-                allowDeselect=False,
-                persistence=persist_UI,persistence_type=persistence_type),
-            dmc.Select(
-                label="Group by:",
-                id="items-group-by",
-                value="variety",
-                data=[
-                    {"value":"variety","label":"Variety"},
-                    {"value":"vtype","label":"Variety type"},
-                    {"value":"gender","label":"Gender"},
-                ],
-                size="xs",
-                allowDeselect=False,
-                persistence=persist_UI,persistence_type=persistence_type),
-            dmc.Select(
-                label="Sort by:",
-                id="items-sort-by",
-                value="mean",
-                data=[
-                    {"value":"mean","label":"Mean"},
-                    {"value":"sd","label":"Standard deviation"},
-                    {"value":"iqr","label":"IQR (spread)"},
-                    {"value":"kw","label":"Kruskal-Wallis ε² (group effect)"},
-                    {"value":"alpha","label":"Alphabetically"},
-                    {"value":"twin_difference","label":"Spoken - written difference","disabled":True},
-                ],
-                size="xs",
-                allowDeselect=False,
-                persistence=persist_UI,persistence_type=persistence_type),
-        ])
-    )
-],value="PlotSettings2",
-)
-umapGroupCompAccordion = dmc.AccordionItem(
-            [
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:chart-dots", width=18),
-                        dmc.Text("Group Comparison", fw=500, size="sm"),
-                    ], gap="xs"),
-                ),
-                dmc.AccordionPanel(
-                    dmc.Stack(gap='md',children=[
-                        dmc.Stack(gap="xs", children=[
-                            dmc.Text("Filter by Average Rating:", size="xs", fw=600, c="dimmed"),
-                            dmc.Text("Show only items where all groups rate within this range", size="xs", c="dimmed"),
-                            dmc.Box(
-                                dmc.RangeSlider(
-                                    id="RF_avg_range",
-                                    value=[0,5],
-                                    min=0,
-                                    max=5,
-                                    step=0.25,
-                                    minRange=1,
-                                    size="xs",
-                                    marks=[
-                                        {"value": 0, "label": "No-one"},
-                                        {"value": 1, "label": "Few"},
-                                        {"value": 2, "label": "Some"},
-                                        {"value": 3, "label": "Many"},
-                                        {"value": 4, "label": "Most"},
-                                        {"value": 5, "label": "Everyone"},
-                                    ]
-                                ),
-                                px="xs",  # Add horizontal padding to prevent edge labels from clipping
-                                mb="md"  # Add bottom margin to prevent overlap
-                            ),
-                        ]),
-                    ])
-                ),
-            ],
-            value="CompareGroups"
-        )
-
-# Merged Settings for Grammar Analysis (Item Plot + UMAP)
-SettingsGrammarAnalysis = dmc.Card([
-    # Collapsible Quick Stats Panel
-    dmc.Accordion(
-        children=[
-            dmc.AccordionItem([
-                dmc.AccordionControl("Selection Overview"),
-                dmc.AccordionPanel(
-                    html.Div(id="stats-summary", children=[
-                        dmc.Text("Select participants and items to begin", size="sm", c="dimmed"),
-                    ])
-                )
-            ], value="selection-overview")
-        ],
-        value="selection-overview",  # Open by default
-        variant="filled",
-        radius="md",
-        mb="md"
-    ),
-    
-    # Simplified Analysis Mode Selector
-    dmc.Stack([
-        dmc.Text("Analysis Mode:", size="sm", fw=500, mb="xs"),
-        dmc.SegmentedControl(
-            id="grammar-plot-type",
-            data=[
-                {"value": "umap", "label": "Participant Similarity"},
-                {"value": "item", "label": "Item Ratings"},
-            ],
-            value="umap",
-            fullWidth=True,
-            color="blue",
-            size="sm"
-        ),
-        dmc.Text(
-            id="plot-type-description",
-            children="Apply dimensionality reduction (UMAP) to explore how similar participants are to each other based on their grammar ratings",
-            size="xs",
-            c="dimmed"
-        )
-    ], gap="xs", mb="md"),
-    
-    # Primary Action Button with Loading State (native Button loader, same as the lexical module)
-    dmc.Box(
-        pos="relative",
-        mb="xs",
-        children=[
-            dmc.Button(
-                'Render Plot',
-                id='render-grammar-plot',
-                size="md",
-                leftSection=DashIconify(icon="tabler:chart-line", width=20),
-                color="blue",
-                fullWidth=True,
-                loading=False,
-                disabled=False,
-            ),
-        ]
-    ),
-        # UMAP-specific buttons (shown only when plot type is UMAP)
-    html.Div(id="umap-group-buttons", children=[
-        dmc.Group(children=[
-            dmc.Button('Add Group', id='Umap-add-group', variant="outline", disabled=True),
-            dmc.Button('Clear Groups', id='Umap-clear-groups', variant="outline", disabled=True),
-        ],
-        grow=True,
-        wrap="nowrap",
-        mb="md"),
-        dmc.Group(children=[
-            dmc.Button('Compare Selected Groups', id='render-rf-plot', variant="outline", loading=False, disabled=True),
-        ],
-        grow=True,
-        wrap="nowrap",
-        mb="md"),
-    ]),  # Visible by default (UMAP is default now)
-    
-    # Common accordions (always visible)
-    dmc.Accordion(children=[
-        informantSelectionAccordion,
-        itemSelectionAccordion,
-    ], 
-    variant="contained",
-    radius="md",
-    mb="md",
-    value=["LoadData", "LoadItems"]),  # Keep both accordions open by default
-    
-    # Plot-specific settings (conditionally visible)
-    html.Div(id="item-plot-settings-container", children=[
-        dmc.Accordion(children=[
-            itemPlotSettingsAccordion,
-        ], 
-        variant="contained",
-        radius="md",
-        mb="md"),
-    ], style={"display": "none"}),  # Hidden by default (UMAP is default now)
-    
-    html.Div(id="umap-settings-container", children=[
-        dmc.Accordion(children=[
-            umapSettingsAccordion,
-            umapGroupCompAccordion
-        ], 
-        variant="contained",
-        radius="md",
-        mb="md"),
-    ]),  # Visible by default (UMAP is default now)
-
-    color_controls("grammar"),
-    
-    # Collapsible Advanced Actions Section (Moved to bottom)
-    dmc.Accordion(
+    PIAccordion = dmc.Accordion(
         children=[
             dmc.AccordionItem(
-                value="advanced",
-                children=[
-                    dmc.AccordionControl(
-                        dmc.Group([
-                            DashIconify(icon="tabler:settings", width=18),
-                            dmc.Text("Advanced Actions", size="sm", fw=500)
-                        ], gap="xs")
-                    ),
-                    dmc.AccordionPanel([
-                        # Data Export Section
-                        dmc.Stack([
-                            dmc.Group([
-                                DashIconify(icon="tabler:database-export", width=16),
-                                dmc.Text("Data Export", size="sm", fw=500)
-                            ], gap="xs", mb="xs"),
-                            # Export format options
-                            dmc.Stack([
-                                dmc.Checkbox(
-                                    id='export-include-sociodemographic-checkbox',
-                                    label="Include Sociodemographic Data",
-                                    checked=True,
-                                    size="xs"
-                                ),
-                                dmc.Checkbox(
-                                    id='export-include-item-metadata-checkbox',
-                                    label="Include Item Metadata",
-                                    checked=False,
-                                    size="xs"
-                                ),
-                            ], gap="xs", mb="xs"),
-                            dmc.Group([
-                                dmc.Button(
-                                    "Export Raw Data",
-                                    id='export-data-button',
-                                    size="xs",
-                                    variant="light",
-                                    leftSection=DashIconify(icon="tabler:table-export", width=14),
-                                    fullWidth=True
-                                ),
-                            ], grow=True),
-                            dmc.Divider(orientation="horizontal", variant="solid", color="gray", mt="xs", mb="xs"),
-                            # Export Distance Matrix button (only visible in Participant Similarity mode)
-                            html.Div(
-                                id='export-distance-matrix-container',
-                                children=[
-                                    dmc.Group([
-                                        dmc.Button(
-                                            "Export Distance Matrix",
-                                            id='export-distance-matrix-button',
-                                            size="xs",
-                                            variant="light",
-                                            leftSection=DashIconify(icon="tabler:chart-dots", width=14),
-                                            fullWidth=True
-                                        ),
-                                    ], grow=True),
-                                    dmc.Group([
-                                        dmc.Button(
-                                            "Export UMAP Coordinates",
-                                            id="download-umap-coordinates-button",
-                                            size="xs",
-                                            variant="light",
-                                            leftSection=DashIconify(icon="tabler:download", width=14),
-                                            disabled=True,
-                                            fullWidth=True,
-                                        ),
-                                    ], grow=True, mt="xs"),
-                                ],
-                                style={"display": "block"}  # Visible by default (UMAP is default)
-                            ),
-                            # Export Aggregated Item Data button (only visible in Item Ratings mode)
-                            html.Div(
-                                id='export-aggregated-item-data-container',
-                                children=[
-                                    dmc.Group([
-                                        dmc.Button(
-                                            "Export Aggregated Item Data",
-                                            id='export-aggregated-item-data-button',
-                                            size="xs",
-                                            variant="light",
-                                            leftSection=DashIconify(icon="tabler:chart-bar", width=14),
-                                            fullWidth=True
-                                        ),
-                                    ], grow=True),
-                                ],
-                                style={"display": "none"}  # Hidden by default (UMAP is default)
-                            ),
-                        ], gap="xs", mb="md"),
-                        
-                        # Settings Section
-                        dmc.Stack([
-                            dmc.Group([
-                                DashIconify(icon="tabler:settings", width=16),
-                                dmc.Text("Settings", size="sm", fw=500)
-                            ], gap="xs", mb="xs"),
-                            dmc.Group([
-                                dmc.Button(
-                                    "Copy Settings",
-                                    id='copy-settings-button',
-                                    size="xs",
-                                    variant="light",
-                                    leftSection=DashIconify(icon="tabler:copy", width=14),
-                                    fullWidth=True
-                                ),
-                                dmc.Button(
-                                    "Paste Settings",
-                                    id='paste-settings-button',
-                                    size="xs",
-                                    variant="light",
-                                    leftSection=DashIconify(icon="tabler:clipboard", width=14),
-                                    fullWidth=True
-                                ),
-                            ], grow=True),
-                            dmc.Group([
-                                dmc.Button(
-                                    "Save Settings",
-                                    id='save-current-settings',
-                                    size="xs",
-                                    variant="subtle",
-                                    color="gray",
-                                    leftSection=DashIconify(icon="tabler:device-floppy", width=14),
-                                    fullWidth=True
-                                ),
-                                dmc.Button(
-                                    "Restore Settings",
-                                    id='restore-saved-settings',
-                                    size="xs",
-                                    variant="subtle",
-                                    color="gray",
-                                    leftSection=DashIconify(icon="tabler:restore", width=14),
-                                    fullWidth=True
-                                ),
-                            ], grow=True),
-                        ], gap="xs"),
-                    ])
-                ]
-            )
-        ],
-        variant="contained",
-        radius="md",
-        mb="md"
-    ),
-    
-    # Download components (hidden)
-    dcc.Download(id="download-data"),
-    dcc.Download(id="download-distance-matrix"),
-    dcc.Download(id="download-aggregated-item-data"),
-    dcc.Download(id="download-item-plot-data"),
-    dcc.Download(id="download-umap-coordinates"),
-    
-    # Clipboard store for settings (client-side only)
-    dcc.Store(id='clipboard-settings-store', storage_type='memory'),
-    
-    # Modal for pasting settings
-    dmc.Modal(
-        id="paste-settings-modal",
-        title="Paste Settings",
-        size="lg",
-        children=[
-            dmc.Text("Paste the base64-encoded settings string you received:", size="sm", mb="xs"),
-            dmc.Textarea(
-                id="paste-settings-textarea",
-                placeholder="Paste the settings code here...",
-                minRows=4,
-                autosize=True,
-                mb="md"
-            ),
-            dmc.Group([
-                dmc.Button("Load Settings", id="load-pasted-settings", color="blue"),
-                dmc.Button("Cancel", id="cancel-paste-settings", variant="subtle"),
-            ], justify="flex-end")
-        ]
-    ),
-    
-    # Hidden buttons for backward compatibility with existing callbacks
-    html.Div(style={"display": "none"}, children=[
-        dmc.Button('Render UMAP', id='render-UMAP-plot', loaderProps={"type": "dots"}),
-        dmc.Button('Render plot', id='render-item-plot', loaderProps={"type": "dots"}),
-    ]),
-    
-
-    
-], withBorder=True, shadow="sm", radius="md", p="sm", style={"height": "calc(100vh - 110px)", "overflowY": "auto"})
-
-# Deleted: SettingsInformants (deprecated - merged into Grammar Analysis)
-
-# Settings for Leiden clustering
-SettingsLeiden = dmc.Container([
- dmc.Group(children=[
-        dmc.Button('Run Leiden Clustering', id='render-leiden-plot', loaderProps={"type": "dots"}),
-    ],
-    grow=True,
-    wrap="nowrap"),
-    dmc.Accordion(children=[
-        leidenSettingsAccordion,
-    ], 
-                  variant="default",
-                  radius="md"),
-], fluid=True)
-
-# Merged Grammar Analysis Container (replaces legacy itemC and umapC containers)
-grammarAnalysisC = dmc.Grid([
-    dmc.GridCol(html.Div(children=[
-        # Collapse toggle button
-        dmc.ActionIcon(
-            DashIconify(icon="tabler:layout-sidebar-right-collapse", width=20),
-            id="toggle-sidebar-button",
-            variant="subtle",
-            size="lg",
-            style={
-                "position": "absolute",
-                "right": "10px",
-                "top": "10px",
-                "zIndex": 1000
-            }
-        ),
-        dmc.Card(children=[
-            dmc.Tabs(
                 [
-                    dmc.TabsList(
-                        [
-                            dmc.TabsTab("Plot View", value="plot-view", id="grammar-analysis-plot-tab"),
-                            dmc.TabsTab("Sociodemographic Details", value="sociodemographic-details"),
-                            dmc.TabsTab("Grammar Items", value="grammar-items-table"),
+                    dmc.AccordionControl(
+                        "Languages",
+                    ),
+                    dmc.AccordionPanel(
+                        children=[
+                            LanguagesHome,
+                            dmc.Divider(),
+                            LanguageMother,
+                            dmc.Divider(),
+                            LanguageFather
                         ]
+                        ),
+                ],
+                value="languages",
+            ),
+            dmc.AccordionItem(
+                [
+                    dmc.AccordionControl(
+                        "Regions & Identification",
                     ),
-                    dmc.TabsPanel(
-                        # Unified plot container that shows either Item Plot or UMAP based on plot type
-                        html.Div(id="grammar-unified-plot-container", children=[
-                            # Item Plot Container (hidden by default - UMAP is default now)
-                            html.Div(id="item-plot-display", children=[ItemPlotContainer], style={"display": "none"}),
-                            # UMAP Plot Container (visible by default - UMAP is default now)
-                            html.Div(id="umap-plot-display", children=[UmapPlotContainer], style={"display": "block"}),
-                        ]),
-                        value="plot-view"
-                    ),
-                    dmc.TabsPanel(
-                        InformantsPlotContainer,
-                        value="sociodemographic-details"
-                    ),
-                    dmc.TabsPanel(
-                        getMetaTable(grammarMeta, preset_data=labels_dict),
-                        value="grammar-items-table"
+                    dmc.AccordionPanel(children=[
+                        Nationality,
+                        dmc.Divider(),
+                        EthnicSID,
+                        dmc.Divider(),
+                        CountryID
+                    ]
                     ),
                 ],
-                id='grammar-analysis-tabs',
+                value="seldif",
+            ),
+        ], variant="default"
+    )
+
+    InformantsGrid = html.Div(children = [
+        # View toggle switch at the top
+        dmc.Group([
+            dmc.SegmentedControl(
+                id="informants-view-toggle",
+                data=[
+                    {"value": "plots", "label": "Plot"},
+                    {"value": "table", "label": "Table"},
+                ],
+                value="table",
                 color="blue",
-                orientation="horizontal",
-                variant="default",
-                value="plot-view",
-                style={"height": "calc(100vh - 140px)"}  # Full height minus header/footer
-            )
-        ], withBorder=True, shadow="sm", radius="md", style={"height": "calc(100vh - 110px)"})],
-        id="grammar-analysis-tab-content",
-        style={"height": "calc(100vh - 150px)"}),
-        id="main-content-col",
-        span=8),
-    dmc.GridCol(
-        SettingsGrammarAnalysis,
-        id="sidebar-col",
-        span=4,
-        style={}
-    ),
-], gap="xl", id="grammar-analysis-grid")
+                size="sm"
+            ),
+        ], justify="center", mb="lg"),
+    
+        # Table view (default)
+        html.Div(
+            id="informants-table-view",
+            children=[
+                dmc.Stack([
+                    dmc.Group([
+                        dmc.Text("Participant Data Table", fw=700),
+                        dmc.Button(
+                            "Download Table Data",
+                            id="download-informants-table-button",
+                            size="xs",
+                            variant="light",
+                            leftSection=DashIconify(icon="tabler:download", width=16)
+                        ),
+                    ], justify="space-between", mb="xs"),
+
+                    # Column selection checkboxes
+                    dmc.Accordion(
+                        children=[
+                            dmc.AccordionItem(
+                                [
+                                    dmc.AccordionControl("Select Columns to Display", style={"fontSize": "14px"}),
+                                    dmc.AccordionPanel(
+                                        dmc.Stack(gap="xs", children=[
+                                            dmc.Group([
+                                                dmc.Button("Select All", id="select-all-columns-button", size="xs", variant="outline"),
+                                                dmc.Button("Deselect All", id="deselect-all-columns-button", size="xs", variant="outline"),
+                                                dmc.Button("Reset to Default", id="reset-default-columns-button", size="xs", variant="outline", color="blue"),
+                                            ], mb="xs"),
+                                            dmc.CheckboxGroup(
+                                                id="informants-columns-checkbox",
+                                                children=[
+                                                    dmc.Grid([
+                                                        dmc.GridCol(dmc.Checkbox(label=col.replace("_", " ").replace("ID", " ID").replace("Occup", "Occupation").replace("Quali", "Qualification"),
+                                                                                value=col, size="xs"), span=3)
+                                                        for col in ['Age', 'Gender', 'MainVariety', 'MainVariety_Original', 'AdditionalVarieties',
+                                                                   'YearsLivedInMainVariety', 'RatioMainVariety', 'CountryCollection', 'Year',
+                                                                   'Nationality', 'EthnicSelfID', 'CountryID', 'YearsLivedOutside',
+                                                                   'YearsLivedInside', 'YearsLivedOtherEnglish', 'LanguageHome',
+                                                                   'LanguageFather', 'LanguageMother', 'Qualifications',
+                                                                   'QualiMother', 'QualiFather', 'QualiPartner',
+                                                                   'PrimarySchool', 'SecondarySchool', 'Occupation', 'OccupMother', 'OccupFather',
+                                                                   'OccupPartner'] if col in Informants.columns
+                                                    ])
+                                                ],
+                                                value=['Age', 'Gender', 'MainVariety','MainVariety_Original','AdditionalVarieties',
+                                                                   'YearsLivedInMainVariety', 'RatioMainVariety', 'CountryCollection', 'Year','LanguageHome',
+                                                                   'LanguageFather', 'LanguageMother'],
+                                                persistence=persist_UI,
+                                                persistence_type=persistence_type
+                                            )
+                                        ])
+                                    ),
+                                ],
+                                value="column-selection",
+                            ),
+                        ],
+                        variant="contained",
+                        mb="xs"
+                    ),
+                ], gap="xs", mb="xs", style={"backgroundColor": "#f8f9fa", "padding": "8px", "borderRadius": "4px", "border": "1px solid #e9ecef","display": "flex","flex-direction":"column"}),
+            
+                # Table will be updated by callback
+                dag.AgGrid(
+                    id="informants-table",
+                    rowData=[],  # Initialize empty for performance
+                            columnDefs=[
+                                {
+                                    "field": col,
+                                    "headerName": col.replace("ID", " ID").replace("_", " ").replace("Occup", "Occupation").replace("Quali", "Qualification").replace("Ethnic", "Ethnic "),
+                                    "filter": "agTextColumnFilter",
+                                    "sortable": True,
+                                    "resizable": True,
+                                    "minWidth": 120 if "Language" in col or "Variety" in col else 100,
+                                    "flex": 1,
+                                    "cellStyle": {"textAlign": "left"},
+                                    "headerTooltip": f"Click to sort by {col}. Use filter below to search."
+                                }
+                                for col in ['InformantID', 'Age', 'Gender', 'MainVariety', 'Year'] if col in Informants.columns
+                            ],
+                            defaultColDef={
+                                "filter": "agTextColumnFilter",
+                                "sortable": True,
+                                "resizable": True,
+                                "minWidth": 100,
+                                "flex": 1,
+                                "headerTooltip": "Click header to sort, drag borders to resize, use filter below to search"
+                            },
+                            className="ag-theme-quartz compact",
+                            columnSize="autoSize",
+                            style={"flex": "1"},
+                            dashGridOptions={
+                                "suppressMenuHide": True,
+                                "animateRows": True,
+                                "enableRangeSelection": True,
+                                "pagination": True,
+                                "paginationPageSize": 30,
+                                "headerHeight": 30,
+                                "suppressColumnVirtualisation": True,
+                                "enableBrowserTooltips": True,
+                                "tooltipShowDelay": 500
+                            }
+                    )
+            ],
+            style={"display": "block"}
+        ),
+        html.Div(
+            id="informants-plot-view",
+            children=[
+                dmc.Card(children=[
+                    dmc.CardSection(children=[
+                        dmc.Image(src='../assets/img/UB_logo.png',styles={"root" : {"width":"100px","height":"100px","float":"right","margin-bottom":"10px"}}),
+                        dmc.Text("University of Bamberg",size="xl",styles={"root":{"line-height":"1.1"}}),
+                        dmc.Text("Chair of English Linguistics",size="sm",styles={"root":{"padding-bottom":"10px"}}),
+                        dmc.Text("Bamberg Survey of Language Variation and Change",fw=700,size="sm"),
+                        dmc.Text("Participant Information Sheet",size="sm"),
+                        dmc.Divider(styles={"root":{"margin-top":"20px"}}),
+                    ],styles={"section":{"margin":"20px"}}),
+                    dmc.CardSection(children=[
+                        dmc.Grid(children=[
+                            # "Personal Information" & "Location Timeline"
+                            dmc.GridCol(children=[
+                                dmc.Card(children=[
+                                    dmc.Text("Personal Information",fw=700),
+                                    AgeGender,
+                                    dmc.Divider(),
+                                    MainVarieties,
+                                    dmc.Divider(),
+                                    PIAccordion,
+                                    ],
+                                    withBorder=True,
+                                    shadow="sm",
+                                    radius="md"),
+                                dmc.Card(children=[
+                                    dmc.Text("Location Timeline",fw=500),
+                                    YearsLivedOutside,
+                                    dmc.Divider(),
+                                    YearsLivedOtherE,
+                                    dmc.Divider(),
+                                    RatioMainVariety],
+                                    withBorder=True,
+                                    shadow="sm",
+                                    radius="md")
+                                ],span=6),
+                            # "Education Profile"
+                            dmc.GridCol(children=[
+                                dmc.Card(children=[
+                                    dmc.Text("Education Profile",fw=500),
+                                    PrimarySchool,
+                                    dmc.Divider(),
+                                    SecondarySchool,
+                                    dmc.Divider(),
+                                    Qualifications],
+                                    withBorder=True,
+                                    shadow="sm",
+                                    radius="md"),
+                                ],span=6),
+                        ])
+                    ],styles={"section":{"margin-left":"20px","margin-right":"20px","margin-bottom":"20px"}}),
+                ],withBorder=True,shadow="sm",radius="md",style={
+                    "maxHeight": "calc(100vh - 190px)",
+                    "overflowY": "auto",
+                    "overflowX": "hidden"
+                })
+            ],
+            style={"display": "none"}
+        )
+    ])
+
+    ################
+
+
+    ItemPlotContainer = dmc.Container([dmc.Grid(children=[
+                dmc.GridCol(children=[
+                    dmc.Group([
+                        dmc.Button(
+                            "Download plot data",
+                            id="download-item-plot-data-button",
+                            size="xs",
+                            variant="light",
+                            leftSection=DashIconify(icon="tabler:download", width=14),
+                            disabled=True,
+                        ),
+                    ], justify="flex-end", mt="xs", mb="xs"),
+                    dcc.Graph(id="ItemFig", figure=itemPlot_Grammar_initialPlot, style={'height': 'calc(100vh - 250px)'}, config={
+                        'responsive': True,
+                        'toImageButtonOptions': {
+                            'format': 'svg',
+                            'filename': 'item_plot',
+                            'scale': 1
+                        }
+                    })
+                ],span=12),
+            ])
+        ], fluid=True)
+
+    InformantsPlotContainer = InformantsGrid
 
 
 
-# tab container for Leiden clustering
-leidenC = dmc.Grid([
-    dmc.GridCol(html.Div(children = [LeidenClusterContainer],id="leiden-plot-tab-content",style={"paddingTop": 10}),span=8),
-    dmc.GridCol(SettingsLeiden,span=4,style={"padding-top":"10px","margin-top": "5px","border-left": "1px solid #f0f0f0","padding-left": "10px"}),
-], gap="xl")
+    GrammarPlots = dmc.Container([
+        dmc.Title("Grammar Items", order = 2),
+        dmc.Text("Plots of sentences, etc."),
+    ], fluid=True)
 
-GrammaticalItems = dmc.Container([dmc.Grid(children=[
+    # Add Leiden clustering container
+    LeidenClusterContainer = dmc.Container([
+        dmc.Grid(children=[
             dmc.GridCol(children=[
                 dmc.Card(children=[
-                        getMetaTable(grammarMeta, preset_data=labels_dict) 
+                    dcc.Graph(id="leiden-cluster-fig", style={'height': '70vh'})
                 ], withBorder=True,
                 shadow="sm",
                 radius="md")
-            ],span=12),
-        ])        
+            ],span=8),
+            dmc.GridCol(children=[
+                dmc.Card(children=[
+                    dmc.Stack([
+                        dmc.Text("Cluster Statistics", fw=700, mb=10),
+                        html.Div(id="cluster-stats-table"),
+                        dmc.Divider(),
+                        dmc.Text("Selected Cluster Details", fw=700, mb=10),
+                        html.Div(id="cluster-details-table")
+                    ])
+                ], withBorder=True,
+                shadow="sm",
+                radius="md")
+            ],span=4),
+        ])
     ], fluid=True)
 
+    # accordion items for reuse
 
 
 
-layout = dmc.Container([
 
-    customSetWarningModal,
-    dcc.Location(id='url', refresh=False),  # URL location component for parsing URL parameters
-    dcc.Store(id="england-mapping-param", storage_type="memory", data=False),  # Store for EnglandMapping URL parameter
-    dcc.Store(id="include-ai-param", storage_type="memory", data=False),  # Store for AI participants toggle
-    dcc.Store(id="UMAPgroup", storage_type="memory",data=0),
-    dcc.Store(id="UMAPparticipants",storage_type="memory",data=[]), # Start empty - no auto-selection
-    dcc.Store(id="UMAPitems",storage_type="memory",data=[]), # Start empty - no auto-selection
-    dcc.Store(id="UMAPGroupsForRF",storage_type="memory",data={"dataframe":pd.DataFrame().to_dict("records")}),
-    dcc.Store(id="grammar_plots_UMAP",storage_type="memory",data=None),
-    dcc.Store(id="grammar_plots_item",storage_type="memory",data=itemPlot_Grammar_initialPlot),
-    dcc.Store(id="informants-store", data=Informants.to_dict("records")),  
-    dcc.Store(id="leiden-cluster-data", storage_type="memory"),
-    dcc.Store(id="umap-render-trigger", storage_type="memory"),  # Trigger for background UMAP computation
-    dcc.Store(id="umap-render-settings", storage_type="memory", data={"pairs": False, "use_imputed": True}),  # Store settings used for UMAP render (for RF plot consistency)
-    dcc.Store(id="umap-quality-metrics", storage_type="memory", data={}),  # Store for UMAP quality metrics
-    
-    # Settings persistence stores
-    dcc.Store(id="saved-item-settings", storage_type="local"),
-    dcc.Store(id="saved-umap-settings", storage_type="local"),
-    dcc.Store(id="last-rendered-item-plot", storage_type="session"),  # Plot persistence
-    dcc.Store(id="last-rendered-umap-plot", storage_type="session"),
-    dcc.Store(id="item-plot-settings-store", storage_type="memory", data=None),  # Store settings used to generate last item plot
-    dcc.Store(id="last-sociodemographic-settings", storage_type="session"),  # Cache for sociodemographic plot settings
-    dcc.Store(id="restore-items-pending", storage_type="memory", data=None),  # Pending grammar items to restore after type-switch on paste
-    dcc.Store(id="restore-participants-pending", storage_type="memory", data=None),
-    # Directly show Grammar Analysis content (no outer tabs)
-    grammarAnalysisC,
-    
-    html.Div(
+    # Add Leiden settings accordion after umapGroupCompAccordion
+    leidenSettingsAccordion = dmc.AccordionItem(
         [
-            html.Div(id="notify-container"),
+            dmc.AccordionControl(
+                "Leiden clustering settings",
+                icon=DashIconify(
+                    icon="tabler:cluster",
+                    color="#1f77b4",
+                    width=20,
+                ),
+            ),
+            dmc.AccordionPanel(
+                dmc.Stack(gap='xl',children=[
+                    dmc.Text("Leiden Clustering Parameters:"),
+                    dmc.Text("Resolution (higher values = more clusters)"),
+                    dmc.Slider(
+                        id="leiden-resolution",
+                        value=1.0,
+                        min=0.1,
+                        max=2.0,
+                        step=0.1,
+                        marks=[
+                            {"value": 0.5, "label": "0.5"},
+                            {"value": 1.0, "label": "1.0"},
+                            {"value": 1.5, "label": "1.5"},
+                            {"value": 2.0, "label": "2.0"},
+                        ],
+                        persistence=persist_UI,
+                        persistence_type=persistence_type
+                    ),
+                    dmc.Text("Similarity Threshold (minimum similarity for connections)"),
+                    dmc.Slider(
+                        id="similarity-threshold",
+                        value=0.5,
+                        min=0.1,
+                        max=0.9,
+                        step=0.05,
+                        marks=[
+                            {"value": 0.1, "label": "0.1"},
+                            {"value": 0.5, "label": "0.5"},
+                            {"value": 0.9, "label": "0.9"},
+                        ],
+                        persistence=persist_UI,
+                        persistence_type=persistence_type
+                    ),
+                    dmc.Select(
+                        label="Color points by",
+                        id="leiden-color-dropdown",
+                        value="cluster",
+                        data=[
+                            {"value": "cluster", "label": "Cluster"},
+                            {"value": "variety", "label": "Variety"},
+                            {"value": "gender", "label": "Gender"},
+                        ],
+                        allowDeselect=False,
+                        persistence=persist_UI,
+                        persistence_type=persistence_type
+                    ),
+                    dmc.Switch(
+                        id="leiden-pca-switch",
+                        label="Apply PCA before clustering",
+                        checked=True,
+                        persistence=persist_UI,
+                        persistence_type=persistence_type
+                    ),
+                    dmc.NumberInput(
+                        id="leiden-pca-components",
+                        label="Number of PCA components",
+                        value=10,
+                        min=2,
+                        max=50,
+                        step=1,
+                        persistence=persist_UI,
+                        persistence_type=persistence_type
+                    ),
+                    dmc.Text("Note: PCA is applied for dimensionality reduction before clustering and for visualization. Higher similarity thresholds result in sparser networks and potentially more clusters.",
+                             size="sm",
+                             c="dimmed")
+                ])
+            ),
         ],
+        value="LeidenSettings",
     )
+
+    #filter informants accordion
+    informantSelectionAccordion = dmc.AccordionItem(
+        [
+            dmc.AccordionControl(
+                dmc.Group([
+                    DashIconify(icon="tabler:users-group", color="#1f77b4", width=18),
+                    dmc.Text("Participants", fw=500, size="sm"),
+                    dmc.Badge("0", id="participants-badge", color="blue", variant="filled", size="sm")
+                ], gap="xs"),
+            ),
+            dmc.AccordionPanel(
+                dmc.Stack(gap='md', children=[
+                    # --- Participants tree and buttons at the top ---
+                    dmc.Group(children=[
+                        dmc.Button("Select All", id='select-all-participants', size="xs", variant="outline"),
+                        dmc.Button("Deselect All", id='deselect-all-participants', size="xs", variant="outline"),
+                    ], mb="xs"),
+                    html.Div(id="lasso-selection-buttons", children=[
+                        dmc.Group(children=[
+                            dmc.Button(
+                                "Select Lasso",
+                                id='select-only-lasso-participants',
+                                size="xs",
+                                variant="outline",
+                                disabled=True,
+                                leftSection=DashIconify(icon="tabler:lasso", width=16),
+                            ),
+                            dmc.Button(
+                                "Deselect Lasso",
+                                id='deselect-selected-participants',
+                                size="xs",
+                                variant="outline",
+                                disabled=True,
+                                leftSection=DashIconify(icon="tabler:lasso-off", width=16),
+                            ),
+                        ], mb="xs", wrap="wrap", gap="xs"),
+                    ]),  # Visible by default (UMAP is default now)
+                
+                    # Regional mapping switch
+                    dmc.Group([
+                        dmc.Switch(
+                            id='regional-mapping-switch',
+                            label="Advanced regional mapping",
+                            size="sm",
+                            checked=False,
+                        )
+                    ], mb="sm"),
+                
+                    # AI participants switch
+                    dmc.Group([
+                        dmc.Switch(
+                            id='include-ai-switch',
+                            label="Include AI-generated participants",
+                            size="sm",
+                            checked=False,
+                        )
+                    ], mb="sm"),
+                
+                    # Batch Operations - Quick Selection
+                    dmc.Accordion(
+                        children=[
+                            dmc.AccordionItem(
+                                [
+                                    dmc.AccordionControl("Quick Selection", style={"fontSize": "12px"}),
+                                    dmc.AccordionPanel(
+                                        dmc.Stack(gap="xs", children=[
+                                            dmc.Text("Variety:", size="xs", fw=600, c="dimmed"),
+                                            dmc.Group(children=[
+                                                dmc.Button("ENL", id='batch-select-enl', size="xs", variant="light"),
+                                                dmc.Button("ESL", id='batch-select-esl', size="xs", variant="light"),
+                                                dmc.Button("EFL", id='batch-select-efl', size="xs", variant="light"),
+                                                dmc.Button("Balanced Per Variety", id='batch-select-equal-per-variety', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                            dmc.Text("Age:", size="xs", fw=600, c="dimmed"),
+                                            dmc.Group(children=[
+                                                dmc.Button("18-25", id='batch-select-age-18-25', size="xs", variant="light"),
+                                                dmc.Button("26-35", id='batch-select-age-26-35', size="xs", variant="light"),
+                                                dmc.Button("36-50", id='batch-select-age-36-50', size="xs", variant="light"),
+                                                dmc.Button("50+", id='batch-select-age-50plus', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                            dmc.Text("Gender:", size="xs", fw=600, c="dimmed"),
+                                            dmc.Group(children=[
+                                                dmc.Button("Female", id='batch-select-female', size="xs", variant="light"),
+                                                dmc.Button("Male", id='batch-select-male', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                            dmc.Group(children=[
+                                                dmc.Button("Balanced", id='batch-select-balanced', size="xs", variant="light"),
+                                                dmc.Button("Balanced Per Variety", id='batch-select-balanced-per-variety', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                            dmc.Text("Missing data:", size="xs", fw=600, c="dimmed"),
+                                            dmc.Group(children=[
+                                                dmc.Button("0%", id='batch-select-missing-0', size="xs", variant="light"),
+                                                dmc.Button("<1%", id='batch-select-missing-1', size="xs", variant="light"),
+                                                dmc.Button("<2%", id='batch-select-missing-2', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                            dmc.Text("Modify current selection:", size="xs", fw=600, c="dimmed"),
+                                            dmc.Group(children=[
+                                                dmc.Button("Balance by variety", id='balance-current-varieties', size="xs", variant="light"),
+                                            ], gap="xs", mb="xs"),
+                                        ])
+                                    ),
+                                ],
+                                value="batch-ops",
+                            ),
+                        ],
+                        variant="contained",
+                        mb="xs"
+                    ),
+                    dmc.Tree(id='participantsTree', data=drawParticipantsTree(Informants), checkboxes=True, checked=[]),
+                    # --- Nested Accordion for filters ---
+                    dmc.Accordion(
+                        children=[
+                            dmc.AccordionItem(
+                                [
+                                    dmc.AccordionControl(
+                                        dmc.Text("Advanced Filters", size="xs", fw=500)
+                                    ),
+                                    dmc.AccordionPanel(
+                                        dmc.Stack(gap='sm', children=[
+                                            dmc.CheckboxGroup(
+                                                id="checkbox-grammar-filter-gender",
+                                                label="Gender:",
+                                                size="xs",
+                                                children=dmc.Group([
+                                                    dmc.Checkbox(label="F", value="Female", size="xs"),
+                                                    dmc.Checkbox(label="M", value="Male", size="xs"),
+                                                    dmc.Checkbox(label="NB", value="Non-binary", size="xs"),
+                                                    dmc.Checkbox(label="NA", value="NA", size="xs"),
+                                                ], gap="xs"),
+                                                value=["Female", "Male", "Non-binary", "NA"],
+                                                persistence=persist_UI, persistence_type=persistence_type
+                                            ),
+                                            dmc.Stack(gap="xs", children=[
+                                                dmc.Group([
+                                                    dmc.Text("Age:", size="xs", fw=500),
+                                                    dmc.Checkbox(
+                                                        id="checkbox-grammar-filter-age-missing",
+                                                        label="Include NA",
+                                                        value=True,
+                                                        size="xs",
+                                                        persistence=persist_UI, persistence_type=persistence_type
+                                                    ),
+                                                ], justify="space-between"),
+                                                dmc.RangeSlider(
+                                                    id="rangeslider-grammar-filter-age",
+                                                    min=0,
+                                                    max=100,
+                                                    step=1,
+                                                    size="xs",
+                                                    marks=[{"value": 0, "label": "0"},
+                                                           {"value": 110, "label": "110"}],
+                                                    value=[0, 110],
+                                                    persistence=persist_UI, persistence_type=persistence_type,
+                                                    mb="md"
+                                                ),
+                                            ]),
+                                            dmc.Stack(gap="xs", children=[
+                                                dmc.Group([
+                                                    dmc.Text("Variety ratio:", size="xs", fw=500),
+                                                    dmc.Checkbox(
+                                                        id="checkbox-grammar-filter-ratio-missing",
+                                                        label="Include NA",
+                                                        value=True,
+                                                        size="xs",
+                                                        persistence=persist_UI, persistence_type=persistence_type,
+                                                        mb="md"
+                                                    ),
+                                                ], justify="space-between"),
+                                                dmc.Text("Years in main variety / age", size="xs", c="dimmed"),
+                                                dmc.RangeSlider(
+                                                    id="rangeslider-grammar-filter-ratio",
+                                                    min=0,
+                                                    max=100,
+                                                    step=1,
+                                                    size="xs",
+                                                    marks=[{"value": 0, "label": "0%"},
+                                                           {"value": 50, "label": "50%"},
+                                                           {"value": 100, "label": "100%"}],
+                                                    value=[20, 100],
+                                                    persistence=persist_UI, persistence_type=persistence_type
+                                                ),
+                                            ]),
+                                            dmc.MultiSelect(
+                                                id="multiselect-grammar-filter-mainvariety",
+                                                label="Main Variety:",
+                                                size="xs",
+                                                data=[{"label": v, "value": v} for v in sorted(Informants["MainVariety"].dropna().unique())],
+                                                value=sorted(Informants["MainVariety"].dropna().unique()),
+                                                clearable=False,
+                                                persistence=persist_UI, persistence_type=persistence_type
+                                            ),
+                                            dmc.Button(
+                                                'Apply Filters',
+                                                id='apply-grammar-filters',
+                                                size="xs",
+                                                variant="light",
+                                                fullWidth=True,
+                                                loaderProps={"type": "dots"}
+                                            ),
+                                        ])
+                                    ),
+                                ],
+                                value="filters",
+                            ),
+                        ],
+                        variant="contained",
+                        radius="md",
+                        value=[],  # Closed by default for cleaner initial view
+                    ),
+                ])
+            ),
+        ],
+        value="LoadData",
+    )
+    itemSelectionAccordion = dmc.AccordionItem(
+                [
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:list-check", color="#2f9e44", width=18),
+                            dmc.Text("Grammar Items", fw=500, size="sm"),
+                            dmc.Badge("0", id="items-badge", color="green", variant="filled", size="sm")
+                        ], gap="xs"),
+                    ),
+                    dmc.AccordionPanel(
+                        dmc.Stack(gap='md',children=[
+                            # Select All / Deselect All buttons at the top
+                            dmc.Group(children=[
+                                dmc.Tooltip(
+                                    dmc.Button("Select All", id='select-all-grammar-items', size="xs", variant="outline"),
+                                    label="Select all grammar items in the current tree",
+                                    position="top", withArrow=True, openDelay=400,
+                                ),
+                                dmc.Tooltip(
+                                    dmc.Button("Deselect All", id='deselect-all-grammar-items', size="xs", variant="outline"),
+                                    label="Deselect all grammar items",
+                                    position="top", withArrow=True, openDelay=400,
+                                ),
+                            ], mb="4px"),
+                            dmc.Group(children=[
+                                dmc.Tooltip(
+                                    dmc.Button([
+                                        DashIconify(icon="tabler:filter-x", width=14),
+                                        " Flagged"
+                                    ],
+                                        id="grammar_deselect_problematic",
+                                        variant="outline",
+                                        size="xs"
+                                    ),
+                                    label="Deselect items flagged for potential issues (currency variants, deviant renderings). See Documentation for details.",
+                                    position="top", withArrow=True, openDelay=400, multiline=True, w=280,
+                                ),
+                                dmc.Tooltip(
+                                    dmc.Button([
+                                        DashIconify(icon="tabler:filter-x", width=14),
+                                        " Non-twin items"
+                                    ],
+                                        id="grammar_toggle_written_only",
+                                        variant="outline",
+                                        size="xs"
+                                    ),
+                                    label="Deselect items that only appear in the written section, i.e. items without a counterpart in the spoken section",
+                                    position="top", withArrow=True, openDelay=400, multiline=True, w=280,
+                                ),
+                                dmc.Tooltip(
+                                    dmc.Button([
+                                        DashIconify(icon="tabler:filter-x", width=14),
+                                        " Currency/Unit"
+                                    ],
+                                        id="grammar_toggle_currency",
+                                        variant="outline",
+                                        size="xs"
+                                    ),
+                                    label="Deselect items involving currency or unit measurements (M19, J23, C21, C14, A4, H4), which vary by region",
+                                    position="top", withArrow=True, openDelay=400, multiline=True, w=280,
+                                ),
+                            ], mb="xs"),
+                            dmc.Text(
+                                "💡 Tip: Use the 'Grammar Items' tab to browse and select items more easily using the interactive table.",
+                                size="sm",
+                                c="dimmed",
+                                style={"fontStyle": "italic", "marginBottom": "8px"}
+                            ),
+                            html.Div([
+                                dmc.Tree(
+                                    id='grammarItemsTree',
+                                    data=drawGrammarItemsTree(grammarMeta,pairs=False),
+                                    checkboxes=True,
+                                    checked=[],
+
+                                )
+                            ],
+
+                            className="grammar-tree-wrapper",
+                            ),
+                            dmc.MultiSelect(label="Select a Preset:",
+                                placeholder="Select one or more presets",
+                                id="grammar-items-preset",
+                                value=[],
+                                data=labels_dict,
+                                searchable=True,
+                                clearable=True,
+                                nothingFoundMessage="Nothing found...",
+                                size="xs",
+                                style={"flex": 1},
+                                comboboxProps={"position": "bottom"},
+                                persistence=persist_UI,persistence_type=persistence_type),
+                            # Use a wrapper div with custom CSS class
+                            # Advanced item options sub-accordion
+                            dmc.Accordion(
+                                children=[
+                                    dmc.AccordionItem(
+                                        [
+                                            dmc.AccordionControl(
+                                                dmc.Text("Advanced Options", size="xs", fw=500)
+                                            ),
+                                            dmc.AccordionPanel(
+                                                dmc.Stack(gap='sm', children=[
+                                                    dmc.Switch(
+                                                        id="grammar-type-switch",
+                                                        label="Use item difference (spoken-written)",
+                                                        description="Use difference between item pairs, instead of raw ratings",
+                                                        checked=False,
+                                                        persistence=persist_UI,
+                                                        persistence_type=persistence_type,
+                                                        size="sm",
+                                                    ),
+                                                    dmc.Switch(
+                                                        id="use-perceptual-scale-switch",
+                                                        label="Use perceptual scale",
+                                                        description="Convert 0–5 ratings to perceptual percentages: 0→0%, 1→11%, 2→27%, 3→67%, 4→83%, 5→100%",
+                                                        checked=False,
+                                                        disabled=False,
+                                                        persistence=persist_UI,
+                                                        persistence_type=persistence_type,
+                                                        size="sm",
+                                                    ),
+                                                    dmc.Switch(
+                                                        id="use-imputed-data-switch",
+                                                        label="Use imputed data",
+                                                        description="Toggle between imputed and raw data. UMAP always uses imputed data.",
+                                                        checked=False,
+                                                        persistence=persist_UI,
+                                                        persistence_type=persistence_type,
+                                                        size="sm",
+                                                    ),
+
+                                                ])
+                                            ),
+                                        ],
+                                        value="advanced-item-options",
+                                    ),
+                                ],
+                                variant="contained",
+                                radius="md",
+                                value=[],  # Closed by default
+                            ),
+                        ])
+                    ),
+                ],
+                value="LoadItems",
+            )
+    umapSettingsAccordion = dmc.AccordionItem(
+                [
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:radar", width=18),
+                            dmc.Text("UMAP Settings", fw=500, size="sm"),
+                        ], gap="xs"),
+                    ),
+                    dmc.AccordionPanel(
+                        dmc.Stack(gap='md',children=[
+                            dmc.Select(
+                                label="Color:",
+                                id="umap-color-dropdown",
+                                value="Variety",
+                                data=[
+                                    {"value": "Variety", "label": "Variety"},
+                                    {"value": "Variety type", "label": "Variety type"},
+                                    {"value": "Gender", "label": "Gender"},
+                                ],
+                                size="xs",
+                                allowDeselect=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Checkbox(
+                                id="umap-size-by-purity", label="Size points by neighbourhood purity",
+                                size="xs", checked=False,
+                            ),
+                            dmc.Select(
+                                label="Distance metric:",
+                                id="umap-distance-metric-dropdown",
+                                value="cosine",
+                                data=[
+                                    {"value": "cosine", "label": "Cosine"},
+                                    {"value": "euclidean", "label": "Euclidean"},
+                                    {"value": "manhattan", "label": "Manhattan"},
+                                ],
+                                size="xs",
+                                allowDeselect=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Select(
+                                id="umap-standardize-checkbox",
+                                label="Normalize participant ratings:",
+                                data=[
+                                    {"value": "none", "label": "No normalization"},
+                                    {"value": "mean_center", "label": "Mean center (subject-wise)"},
+                                    {"value": "mean_center_col", "label": "Mean center (item-wise)"},
+                                    {"value": "residuals", "label": "Double mean center (item-wise + subject-wise)"},
+                                    {"value": "zscore", "label": "Z-score (subject-wise)"},
+                                    {"value": "zscore_col", "label": "Z-score (item-wise)"},
+                                    {"value": "l2", "label": "L2-normalization (subject-wise)"},
+                                    {"value": "mean_l2", "label": "Mean center + L2-normalization (subject-wise)"},
+                                ],
+                                value="none",
+                                size="xs",
+                                allowDeselect=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Checkbox(
+                                id="umap-densemap-checkbox",
+                                label="Use density-preserving embedding (DensMAP)",
+                                size="sm",
+                                checked=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            html.Div(id="umap-dens-lambda-container", style={"display": "none", "marginBottom": "12px"}, children=[
+                                dmc.Stack(gap="xs",mb="md", children=[
+                                    dmc.Text("DensMAP lambda:", size="xs"),
+                                    dmc.Slider(
+                                        id="umap-dens-lambda-slider",
+                                        value=2.0,
+                                        min=0.1,
+                                        max=10.0,
+                                        step=0.1,
+                                        size="xs",
+                                        marks=[
+                                            {"value": 1, "label": "1"},
+                                            {"value": 5, "label": "5"},
+                                            {"value": 10, "label": "10"},
+                                        ],
+                                        persistence=persist_UI, persistence_type=persistence_type
+                                    ),
+                                ]),
+                            ]),
+                            dmc.Checkbox(
+                                id="umap-3d-checkbox",
+                                label="3D UMAP (experimental — lasso selection unavailable)",
+                                size="sm",
+                                checked=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Checkbox(
+                                id="umap-4d-checkbox",
+                                label="4D UMAP — two linked scatter plots (dims 1&2 and 3&4)",
+                                size="sm",
+                                checked=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Checkbox(
+                                id="umap-kde-contours-checkbox",
+                                label="Show binned density contours for varieties (2D)",
+                                size="sm",
+                                checked=False,
+                                persistence=persist_UI, persistence_type=persistence_type
+                            ),
+                            dmc.Text(
+                                "Contour levels are computed in embedding space. Without DensMAP, standard UMAP may distort high-dimensional densities.",
+                                size="xs",
+                                c="dimmed",
+                            ),
+                            dmc.Text("UMAP Hyperparameters:", size="xs", fw=600, c="dimmed", mt="xs"),
+                            dmc.Stack(gap="xs", mb="md", children=[
+                                dmc.Text("Number of neighbours:", size="xs"),
+                                dmc.Slider(id="UMAP_neighbours",value=25,min=0,max=100,step=1,
+                                    size="xs",
+                                    marks=[
+                                        {"value": 25, "label": "25"},
+                                        {"value": 50, "label": "50"},
+                                        {"value": 75, "label": "75"},
+                                    ],
+                                    persistence=persist_UI,persistence_type=persistence_type),
+                            ]),
+                            dmc.Stack(gap="xs", mb="md", children=[
+                                dmc.Text("Minimal distance:", size="xs"),
+                                dmc.Slider(id="UMAP_mindist",value=0.1,min=0,max=0.99,step=0.05,
+                                    size="xs",
+                                    marks=[
+                                        {"value": 0, "label": "0"},
+                                        {"value": 0.5, "label": "0.5"},
+                                        {"value": 0.99, "label": "0.99"},
+                                    ],
+                                    persistence=persist_UI,persistence_type=persistence_type),
+                            ]),
+                        ])
+                    ),
+                ],
+                value="PlotSettings",
+            )
+    itemPlotSettingsAccordion = dmc.AccordionItem([
+        dmc.AccordionControl(
+            dmc.Group([
+                DashIconify(icon="tabler:settings", width=18),
+                dmc.Text("Plot Settings", fw=500, size="sm"),
+            ], gap="xs"),
+        ),
+        dmc.AccordionPanel(
+            dmc.Stack(gap='md',children=[
+                dmc.Select(
+                    label="Plot mode:",
+                    id="items-plot-mode",
+                    value="normal",
+                    data=[
+                        {"value":"normal","label":"Mean (95% CI)"},
+                        {"value":"split_by_variety","label":"Mean (95% CI - split varieties)"},
+                        {"value":"twin_means","label":"Mean (written-spoken comparison)"},
+                        {"value":"diverging","label":"Diverging stacked bars"},
+                        {"value":"informant_boxplot","label":"Informant mean of selected items (boxplot)"},
+                        {"value":"correlation_matrix","label":"Correlation matrix"},
+                        {"value":"missing_values_heatmap","label":"Missing values heatmap"},
+                        {"value":"twin_correlation","label":"Twin correlation","disabled":True},
+                    ],
+                    size="xs",
+                    allowDeselect=False,
+                    persistence=persist_UI,persistence_type=persistence_type),
+                dmc.Select(
+                    label="Group by:",
+                    id="items-group-by",
+                    value="variety",
+                    data=[
+                        {"value":"variety","label":"Variety"},
+                        {"value":"vtype","label":"Variety type"},
+                        {"value":"gender","label":"Gender"},
+                    ],
+                    size="xs",
+                    allowDeselect=False,
+                    persistence=persist_UI,persistence_type=persistence_type),
+                dmc.Select(
+                    label="Sort by:",
+                    id="items-sort-by",
+                    value="mean",
+                    data=[
+                        {"value":"mean","label":"Mean"},
+                        {"value":"sd","label":"Standard deviation"},
+                        {"value":"iqr","label":"IQR (spread)"},
+                        {"value":"kw","label":"Kruskal-Wallis ε² (group effect)"},
+                        {"value":"alpha","label":"Alphabetically"},
+                        {"value":"twin_difference","label":"Spoken - written difference","disabled":True},
+                    ],
+                    size="xs",
+                    allowDeselect=False,
+                    persistence=persist_UI,persistence_type=persistence_type),
+            ])
+        )
+    ],value="PlotSettings2",
+    )
+    umapGroupCompAccordion = dmc.AccordionItem(
+                [
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:chart-dots", width=18),
+                            dmc.Text("Group Comparison", fw=500, size="sm"),
+                        ], gap="xs"),
+                    ),
+                    dmc.AccordionPanel(
+                        dmc.Stack(gap='md',children=[
+                            dmc.Stack(gap="xs", children=[
+                                dmc.Text("Filter by Average Rating:", size="xs", fw=600, c="dimmed"),
+                                dmc.Text("Show only items where all groups rate within this range", size="xs", c="dimmed"),
+                                dmc.Box(
+                                    dmc.RangeSlider(
+                                        id="RF_avg_range",
+                                        value=[0,5],
+                                        min=0,
+                                        max=5,
+                                        step=0.25,
+                                        minRange=1,
+                                        size="xs",
+                                        marks=[
+                                            {"value": 0, "label": "No-one"},
+                                            {"value": 1, "label": "Few"},
+                                            {"value": 2, "label": "Some"},
+                                            {"value": 3, "label": "Many"},
+                                            {"value": 4, "label": "Most"},
+                                            {"value": 5, "label": "Everyone"},
+                                        ]
+                                    ),
+                                    px="xs",  # Add horizontal padding to prevent edge labels from clipping
+                                    mb="md"  # Add bottom margin to prevent overlap
+                                ),
+                            ]),
+                        ])
+                    ),
+                ],
+                value="CompareGroups"
+            )
+
+    # Merged Settings for Grammar Analysis (Item Plot + UMAP)
+    SettingsGrammarAnalysis = dmc.Card([
+        # Collapsible Quick Stats Panel
+        dmc.Accordion(
+            children=[
+                dmc.AccordionItem([
+                    dmc.AccordionControl("Selection Overview"),
+                    dmc.AccordionPanel(
+                        html.Div(id="stats-summary", children=[
+                            dmc.Text("Select participants and items to begin", size="sm", c="dimmed"),
+                        ])
+                    )
+                ], value="selection-overview")
+            ],
+            value="selection-overview",  # Open by default
+            variant="filled",
+            radius="md",
+            mb="md"
+        ),
+    
+        # Simplified Analysis Mode Selector
+        dmc.Stack([
+            dmc.Text("Analysis Mode:", size="sm", fw=500, mb="xs"),
+            dmc.SegmentedControl(
+                id="grammar-plot-type",
+                data=[
+                    {"value": "umap", "label": "Participant Similarity"},
+                    {"value": "item", "label": "Item Ratings"},
+                ],
+                value="umap",
+                fullWidth=True,
+                color="blue",
+                size="sm"
+            ),
+            dmc.Text(
+                id="plot-type-description",
+                children="Apply dimensionality reduction (UMAP) to explore how similar participants are to each other based on their grammar ratings",
+                size="xs",
+                c="dimmed"
+            )
+        ], gap="xs", mb="md"),
+
+        # Primary Action Button with Loading State (native Button loader, same as the lexical module)
+        dmc.Box(
+            pos="relative",
+            mb="xs",
+            children=[
+                dmc.Button(
+                    'Render Plot',
+                    id='render-grammar-plot',
+                    size="md",
+                    leftSection=DashIconify(icon="tabler:chart-line", width=20),
+                    color="blue",
+                    fullWidth=True,
+                    loading=False,
+                    disabled=False,
+                ),
+            ]
+        ),
+            # UMAP-specific buttons (shown only when plot type is UMAP)
+        html.Div(id="umap-group-buttons", children=[
+            dmc.Group(children=[
+                dmc.Button('Add Group', id='Umap-add-group', variant="outline", disabled=True),
+                dmc.Button('Clear Groups', id='Umap-clear-groups', variant="outline", disabled=True),
+            ],
+            grow=True,
+            wrap="nowrap",
+            mb="md"),
+            dmc.Group(children=[
+                dmc.Button('Compare Selected Groups', id='render-rf-plot', variant="outline", loading=False, disabled=True),
+            ],
+            grow=True,
+            wrap="nowrap",
+            mb="md"),
+        ]),  # Visible by default (UMAP is default now)
+    
+        # Common accordions (always visible)
+        dmc.Accordion(children=[
+            informantSelectionAccordion,
+            itemSelectionAccordion,
+        ], 
+        variant="contained",
+        radius="md",
+        mb="md",
+        value=["LoadData", "LoadItems"]),  # Keep both accordions open by default
+
+        # Plot-specific settings (conditionally visible)
+        html.Div(id="item-plot-settings-container", children=[
+            dmc.Accordion(children=[
+                itemPlotSettingsAccordion,
+            ],
+            variant="contained",
+            radius="md",
+            mb="md"),
+        ], style={"display": "none"}),  # Hidden by default (UMAP is default now)
+
+        html.Div(id="umap-settings-container", children=[
+            dmc.Accordion(children=[
+                umapSettingsAccordion,
+                umapGroupCompAccordion
+            ],
+            variant="contained",
+            radius="md",
+            mb="md"),
+        ]),  # Visible by default (UMAP is default now)
+
+        color_controls("grammar"),
+
+        # Collapsible Advanced Actions Section (Moved to bottom)
+        dmc.Accordion(
+            children=[
+                dmc.AccordionItem(
+                    value="advanced",
+                    children=[
+                        dmc.AccordionControl(
+                            dmc.Group([
+                                DashIconify(icon="tabler:settings", width=18),
+                                dmc.Text("Advanced Actions", size="sm", fw=500)
+                            ], gap="xs")
+                        ),
+                        dmc.AccordionPanel([
+                            # Data Export Section
+                            dmc.Stack([
+                                dmc.Group([
+                                    DashIconify(icon="tabler:database-export", width=16),
+                                    dmc.Text("Data Export", size="sm", fw=500)
+                                ], gap="xs", mb="xs"),
+                                # Export format options
+                                dmc.Stack([
+                                    dmc.Checkbox(
+                                        id='export-include-sociodemographic-checkbox',
+                                        label="Include Sociodemographic Data",
+                                        checked=True,
+                                        size="xs"
+                                    ),
+                                    dmc.Checkbox(
+                                        id='export-include-item-metadata-checkbox',
+                                        label="Include Item Metadata",
+                                        checked=False,
+                                        size="xs"
+                                    ),
+                                ], gap="xs", mb="xs"),
+                                dmc.Group([
+                                    dmc.Button(
+                                        "Export Raw Data",
+                                        id='export-data-button',
+                                        size="xs",
+                                        variant="light",
+                                        leftSection=DashIconify(icon="tabler:table-export", width=14),
+                                        fullWidth=True
+                                    ),
+                                ], grow=True),
+                                dmc.Divider(orientation="horizontal", variant="solid", color="gray", mt="xs", mb="xs"),
+                                # Export Distance Matrix button (only visible in Participant Similarity mode)
+                                html.Div(
+                                    id='export-distance-matrix-container',
+                                    children=[
+                                        dmc.Group([
+                                            dmc.Button(
+                                                "Export Distance Matrix",
+                                                id='export-distance-matrix-button',
+                                                size="xs",
+                                                variant="light",
+                                                leftSection=DashIconify(icon="tabler:chart-dots", width=14),
+                                                fullWidth=True
+                                            ),
+                                        ], grow=True),
+                                        dmc.Group([
+                                            dmc.Button(
+                                                "Export UMAP Coordinates",
+                                                id="download-umap-coordinates-button",
+                                                size="xs",
+                                                variant="light",
+                                                leftSection=DashIconify(icon="tabler:download", width=14),
+                                                disabled=True,
+                                                fullWidth=True,
+                                            ),
+                                        ], grow=True, mt="xs"),
+                                    ],
+                                    style={"display": "block"}  # Visible by default (UMAP is default)
+                                ),
+                                # Export Aggregated Item Data button (only visible in Item Ratings mode)
+                                html.Div(
+                                    id='export-aggregated-item-data-container',
+                                    children=[
+                                        dmc.Group([
+                                            dmc.Button(
+                                                "Export Aggregated Item Data",
+                                                id='export-aggregated-item-data-button',
+                                                size="xs",
+                                                variant="light",
+                                                leftSection=DashIconify(icon="tabler:chart-bar", width=14),
+                                                fullWidth=True
+                                            ),
+                                        ], grow=True),
+                                    ],
+                                    style={"display": "none"}  # Hidden by default (UMAP is default)
+                                ),
+                            ], gap="xs", mb="md"),
+                        
+                            # Settings Section
+                            dmc.Stack([
+                                dmc.Group([
+                                    DashIconify(icon="tabler:settings", width=16),
+                                    dmc.Text("Settings", size="sm", fw=500)
+                                ], gap="xs", mb="xs"),
+                                dmc.Group([
+                                    dmc.Button(
+                                        "Copy Settings",
+                                        id='copy-settings-button',
+                                        size="xs",
+                                        variant="light",
+                                        leftSection=DashIconify(icon="tabler:copy", width=14),
+                                        fullWidth=True
+                                    ),
+                                    dmc.Button(
+                                        "Paste Settings",
+                                        id='paste-settings-button',
+                                        size="xs",
+                                        variant="light",
+                                        leftSection=DashIconify(icon="tabler:clipboard", width=14),
+                                        fullWidth=True
+                                    ),
+                                ], grow=True),
+                                dmc.Group([
+                                    dmc.Button(
+                                        "Save Settings",
+                                        id='save-current-settings',
+                                        size="xs",
+                                        variant="subtle",
+                                        color="gray",
+                                        leftSection=DashIconify(icon="tabler:device-floppy", width=14),
+                                        fullWidth=True
+                                    ),
+                                    dmc.Button(
+                                        "Restore Settings",
+                                        id='restore-saved-settings',
+                                        size="xs",
+                                        variant="subtle",
+                                        color="gray",
+                                        leftSection=DashIconify(icon="tabler:restore", width=14),
+                                        fullWidth=True
+                                    ),
+                                ], grow=True),
+                            ], gap="xs"),
+                        ])
+                    ]
+                )
+            ],
+            variant="contained",
+            radius="md",
+            mb="md"
+        ),
+    
+        # Download components (hidden)
+        dcc.Download(id="download-data"),
+        dcc.Download(id="download-distance-matrix"),
+        dcc.Download(id="download-aggregated-item-data"),
+        dcc.Download(id="download-item-plot-data"),
+        dcc.Download(id="download-umap-coordinates"),
+    
+        # Clipboard store for settings (client-side only)
+        dcc.Store(id='clipboard-settings-store', storage_type='memory'),
+    
+        # Modal for pasting settings
+        dmc.Modal(
+            id="paste-settings-modal",
+            title="Paste Settings",
+            size="lg",
+            children=[
+                dmc.Text("Paste the base64-encoded settings string you received:", size="sm", mb="xs"),
+                dmc.Textarea(
+                    id="paste-settings-textarea",
+                    placeholder="Paste the settings code here...",
+                    minRows=4,
+                    autosize=True,
+                    mb="md"
+                ),
+                dmc.Group([
+                    dmc.Button("Load Settings", id="load-pasted-settings", color="blue"),
+                    dmc.Button("Cancel", id="cancel-paste-settings", variant="subtle"),
+                ], justify="flex-end")
+            ]
+        ),
+
+        # Hidden buttons for backward compatibility with existing callbacks
+        html.Div(style={"display": "none"}, children=[
+            dmc.Button('Render UMAP', id='render-UMAP-plot', loaderProps={"type": "dots"}),
+            dmc.Button('Render plot', id='render-item-plot', loaderProps={"type": "dots"}),
+        ]),
+
+
+
+    ], withBorder=True, shadow="sm", radius="md", p="sm", style={"height": "calc(100vh - 110px)", "overflowY": "auto"})
+
+    # Deleted: SettingsInformants (deprecated - merged into Grammar Analysis)
+
+    # Settings for Leiden clustering
+    SettingsLeiden = dmc.Container([
+     dmc.Group(children=[
+            dmc.Button('Run Leiden Clustering', id='render-leiden-plot', loaderProps={"type": "dots"}),
+        ],
+        grow=True,
+        wrap="nowrap"),
+        dmc.Accordion(children=[
+            leidenSettingsAccordion,
+        ],
+                      variant="default",
+                      radius="md"),
     ], fluid=True)
+
+    # Merged Grammar Analysis Container (replaces legacy itemC and umapC containers)
+    grammarAnalysisC = dmc.Grid([
+        dmc.GridCol(html.Div(children=[
+            # Collapse toggle button
+            dmc.ActionIcon(
+                DashIconify(icon="tabler:layout-sidebar-right-collapse", width=20),
+                id="toggle-sidebar-button",
+                variant="subtle",
+                size="lg",
+                style={
+                    "position": "absolute",
+                    "right": "10px",
+                    "top": "10px",
+                    "zIndex": 1000
+                }
+            ),
+            dmc.Card(children=[
+                dmc.Tabs(
+                    [
+                        dmc.TabsList(
+                            [
+                                dmc.TabsTab("Plot View", value="plot-view", id="grammar-analysis-plot-tab"),
+                                dmc.TabsTab("Sociodemographic Details", value="sociodemographic-details"),
+                                dmc.TabsTab("Grammar Items", value="grammar-items-table"),
+                            ]
+                        ),
+                        dmc.TabsPanel(
+                            # Unified plot container that shows either Item Plot or UMAP based on plot type
+                            html.Div(id="grammar-unified-plot-container", children=[
+                                # Item Plot Container (hidden by default - UMAP is default now)
+                                html.Div(id="item-plot-display", children=[ItemPlotContainer], style={"display": "none"}),
+                                # UMAP Plot Container (visible by default - UMAP is default now)
+                                html.Div(id="umap-plot-display", children=[UmapPlotContainer], style={"display": "block"}),
+                            ]),
+                            value="plot-view"
+                        ),
+                        dmc.TabsPanel(
+                            InformantsPlotContainer,
+                            value="sociodemographic-details"
+                        ),
+                        dmc.TabsPanel(
+                            getMetaTable(grammarMeta, preset_data=labels_dict),
+                            value="grammar-items-table"
+                        ),
+                    ],
+                    id='grammar-analysis-tabs',
+                    color="blue",
+                    orientation="horizontal",
+                    variant="default",
+                    value="plot-view",
+                    style={"height": "calc(100vh - 140px)"}  # Full height minus header/footer
+                )
+            ], withBorder=True, shadow="sm", radius="md", style={"height": "calc(100vh - 110px)"})],
+            id="grammar-analysis-tab-content",
+            style={"height": "calc(100vh - 150px)"}),
+            id="main-content-col",
+            span=8),
+        dmc.GridCol(
+            SettingsGrammarAnalysis,
+            id="sidebar-col",
+            span=4,
+            style={}
+        ),
+    ], gap="xl", id="grammar-analysis-grid")
+
+
+
+    # tab container for Leiden clustering
+    leidenC = dmc.Grid([
+        dmc.GridCol(html.Div(children = [LeidenClusterContainer],id="leiden-plot-tab-content",style={"paddingTop": 10}),span=8),
+        dmc.GridCol(SettingsLeiden,span=4,style={"padding-top":"10px","margin-top": "5px","border-left": "1px solid #f0f0f0","padding-left": "10px"}),
+    ], gap="xl")
+
+    GrammaticalItems = dmc.Container([dmc.Grid(children=[
+                dmc.GridCol(children=[
+                    dmc.Card(children=[
+                            getMetaTable(grammarMeta, preset_data=labels_dict)
+                    ], withBorder=True,
+                    shadow="sm",
+                    radius="md")
+                ],span=12),
+            ])
+        ], fluid=True)
+
+
+
+
+    return dmc.Container([
+
+        customSetWarningModal,
+        dcc.Store(id="database-version", data={"key": key, "identity": identity}),
+        dcc.Store(id="england-mapping-param", storage_type="memory", data=False),  # Store for EnglandMapping URL parameter
+        dcc.Store(id="include-ai-param", storage_type="memory", data=False),  # Store for AI participants toggle
+        dcc.Store(id="UMAPgroup", storage_type="memory",data=0),
+        dcc.Store(id="UMAPparticipants",storage_type="memory",data=[]), # Start empty - no auto-selection
+        dcc.Store(id="UMAPitems",storage_type="memory",data=[]), # Start empty - no auto-selection
+        dcc.Store(id="UMAPGroupsForRF",storage_type="memory",data={"dataframe":pd.DataFrame().to_dict("records")}),
+        dcc.Store(id="grammar_plots_UMAP",storage_type="memory",data=None),
+        dcc.Store(id="grammar_plots_item",storage_type="memory",data=itemPlot_Grammar_initialPlot),
+        dcc.Store(id="informants-store", data=Informants.to_dict("records")),
+        dcc.Store(id="leiden-cluster-data", storage_type="memory"),
+        dcc.Store(id="umap-render-trigger", storage_type="memory"),  # Trigger for background UMAP computation
+        dcc.Store(id="umap-render-settings", storage_type="memory", data={"pairs": False, "use_imputed": True}),  # Store settings used for UMAP render (for RF plot consistency)
+        dcc.Store(id="umap-quality-metrics", storage_type="memory", data={}),  # Store for UMAP quality metrics
+
+        # Settings persistence stores
+        dcc.Store(id="saved-item-settings", storage_type="local"),
+        dcc.Store(id="saved-umap-settings", storage_type="local"),
+        dcc.Store(id="last-rendered-item-plot", storage_type="session"),  # Plot persistence
+        dcc.Store(id="last-rendered-umap-plot", storage_type="session"),
+        dcc.Store(id="item-plot-settings-store", storage_type="memory", data=None),  # Store settings used to generate last item plot
+        dcc.Store(id="last-sociodemographic-settings", storage_type="session"),  # Cache for sociodemographic plot settings
+        dcc.Store(id="restore-items-pending", storage_type="memory", data=None),  # Pending grammar items to restore after type-switch on paste
+        dcc.Store(id="restore-participants-pending", storage_type="memory", data=None),
+        # Directly show Grammar Analysis content (no outer tabs)
+        grammarAnalysisC,
+
+        html.Div(
+            [
+                html.Div(id="notify-container"),
+            ],
+        )
+        ], fluid=True)
 
 
 
@@ -2043,7 +2040,7 @@ def reset_plot_mode_on_pairs_change(pairs_enabled, current_mode):
 def update_participants_selection(select_all_clicks, deselect_all_clicks, informants_data):
     button_clicked = ctx.triggered_id
     if button_clicked == 'select-all-participants':
-        current_informants = pd.DataFrame(informants_data) if informants_data else Informants
+        current_informants = pd.DataFrame(informants_data) if informants_data else grammar_snapshot().informants
         return current_informants['InformantID'].values.tolist()
     elif button_clicked == 'deselect-all-participants':
         return []
@@ -2491,12 +2488,13 @@ def manage_loading_state(n_clicks, item_fig, umap_fig, plot_type):
 )
 def update_quick_stats(selected_participants, selected_items, use_pairs, informants_data):
     """Update the quick stats panel with current selection info and badge counts"""
-    current_informants = pd.DataFrame(informants_data) if informants_data else Informants
+    snapshot = grammar_snapshot()
+    current_informants = pd.DataFrame(informants_data) if informants_data else snapshot.informants
     n_participants = len(selected_participants) if selected_participants else 0
     n_items = len(selected_items) if selected_items else 0
     total_participants = len(current_informants)
     # Update total_items based on the grammar-type-switch state
-    total_items = len(GrammarItemsColsPairs) if use_pairs else len(GrammarItemsCols)
+    total_items = len(snapshot.pairs) if use_pairs else len(snapshot.items)
     
     # Update badges with format "selected/total"
     participant_badge = f"{n_participants}/{total_participants}"
@@ -2570,7 +2568,7 @@ def batch_select_participants(*args):
     if not button_id:
         return no_update
     
-    data = Informants.copy()
+    data = grammar_snapshot().informants.copy()
     
     # Variety type mapping
     def get_variety_type(variety, variety_type=None):
@@ -3187,7 +3185,7 @@ def update_grammar_items_preset_filter(selected_presets, pairs):
     # Filter data if presets are selected
     if selected_presets and len(selected_presets) > 0:
         # Expand presets to get item codes
-        item_codes = expand_presets_to_items(selected_presets, item_presets)
+        item_codes = expand_presets_to_items(selected_presets, grammar_snapshot().presets)
         
         if pairs:
             # For pairs mode, we need to filter based on the original question_code
@@ -3569,6 +3567,7 @@ def toggle_paste_modal(open_clicks, cancel_clicks, load_clicks, is_open):
 )
 def load_pasted_settings(n_clicks, pasted_text, current_pairs, current_regional_mapping, current_include_ai):
     """Load only settings supported by the current interface."""
+    snapshot = grammar_snapshot()
     if not n_clicks or not pasted_text:
         return [no_update] * 28
 
@@ -3607,8 +3606,8 @@ def load_pasted_settings(n_clicks, pasted_text, current_pairs, current_regional_
     )
     allowed_participants = set(_flatten_tree_values(drawParticipantsTree(available_informants)))
     allowed_items = {
-        False: set(_flatten_tree_values(drawGrammarItemsTree(grammarMeta, pairs=False))),
-        True: set(_flatten_tree_values(drawGrammarItemsTree(grammarMetaPairs, pairs=True))),
+        False: set(_flatten_tree_values(drawGrammarItemsTree(snapshot.meta, pairs=False))),
+        True: set(_flatten_tree_values(drawGrammarItemsTree(snapshot.meta_pairs, pairs=True))),
     }
     allowed_groups = {
         "variety": set(available_informants["MainVariety"].dropna().astype(str)),
@@ -3901,9 +3900,10 @@ def deselect_selected_participants(n_clicks, selectedData, current_checked):
     prevent_initial_call=True
 )
 def update_grammar_items_selection(select_all_clicks, deselect_all_clicks, pairs):
+    snapshot = grammar_snapshot()
     button_clicked = ctx.triggered_id
     if button_clicked == 'select-all-grammar-items':
-        return GrammarItemsColsPairs if pairs else GrammarItemsCols
+        return snapshot.pairs if pairs else snapshot.items
     elif button_clicked == 'deselect-all-grammar-items':
         return []
     return no_update
@@ -4330,7 +4330,7 @@ def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render
             groupcol['group'] = groupcol['name'] # group by variety.
             if umap_color_by in ('Gender', 'Variety type'):
                 # Group by the UMAP's current color setting instead of variety
-                informants_df = pd.DataFrame(informants_data) if informants_data else Informants
+                informants_df = pd.DataFrame(informants_data) if informants_data else grammar_snapshot().informants
                 column = 'Gender' if umap_color_by == 'Gender' else 'Variety_Type'
                 lookup = informants_df.set_index('InformantID')[column]
                 lookup = lookup[~lookup.index.duplicated()]
@@ -4539,7 +4539,7 @@ def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render
 def updateParticipants(applyButton, genderFilter, ageFilter, ageMissing, ratioFilter, ratioMissing, mainVarietyFilter):
     button_clicked = ctx.triggered_id
     if button_clicked == 'apply-grammar-filters' and applyButton is not None:
-        data = Informants.loc[:, :]  # shallow copy is enough for filtering
+        data = grammar_snapshot().informants.loc[:, :]  # shallow copy is enough for filtering
         # Filter by main variety
         if mainVarietyFilter:
             data = data.loc[data['MainVariety'].isin(mainVarietyFilter), :]
@@ -4605,7 +4605,7 @@ def updateGrammarItemsTree(wo_button,curr_button,prob_button,itemTree,pairs):
         if pairs:
             return itemTree  # all items are twins in pairs mode
         else:
-            meta = grammarMeta.copy(deep=True)
+            meta = grammar_snapshot().meta.copy(deep=True)
             # Non-twin items: those that do not appear in the other section
             nontwin_items = set(meta.loc[meta['also_in_item'].fillna('') == '', 'question_code'].to_list())
             items = list(set(itemTree) - nontwin_items)
@@ -5284,7 +5284,7 @@ def update_item_tree_based_on_select(checked_items,selected_presets, current_ite
 
     # Expand all selected presets to a union of item codes
     selected_list = selected_presets if isinstance(selected_presets, (list, tuple)) else [selected_presets]
-    union_items = expand_presets_to_items(selected_list, item_presets)
+    union_items = expand_presets_to_items(selected_list, grammar_snapshot().presets)
     # Update the tree checked items to reflect the union of preset items
     return union_items, no_update
 
@@ -5411,7 +5411,7 @@ def update_informants_table_columns(selected_columns):
     columns_to_show = ['InformantID'] + [col for col in selected_columns if col != 'InformantID']
     
     # Filter to only columns that exist in the data
-    available_columns = [col for col in columns_to_show if col in Informants.columns]
+    available_columns = [col for col in columns_to_show if col in grammar_snapshot().informants.columns]
     
     columnDefs = [
         {
@@ -5441,6 +5441,7 @@ def update_informants_table_columns(selected_columns):
 )
 def toggle_all_columns(select_clicks, deselect_clicks, reset_clicks, current_value):
     """Select all, deselect all, or reset to default columns"""
+    snapshot = grammar_snapshot()
     ctx_triggered = ctx.triggered_id
     
     all_columns = ['InformantID', 'Age', 'Gender', 'MainVariety', 'AdditionalVarieties',
@@ -5458,8 +5459,8 @@ def toggle_all_columns(select_clicks, deselect_clicks, reset_clicks, current_val
                       'LanguageHome', 'LanguageFather', 'LanguageMother', 'Qualifications']
     
     # Filter to only columns that exist in the data
-    available_columns = [col for col in all_columns if col in Informants.columns]
-    available_default_columns = [col for col in default_columns if col in Informants.columns]
+    available_columns = [col for col in all_columns if col in snapshot.informants.columns]
+    available_default_columns = [col for col in default_columns if col in snapshot.informants.columns]
     
     if ctx_triggered == "select-all-columns-button":
         return available_columns
@@ -5639,18 +5640,19 @@ def close_modal_on_ok(n_clicks):
 )
 def run_leiden_clustering(n_clicks, selected_informants, selected_items, resolution, similarity_threshold, 
                          color_by, apply_pca, n_components, informants_data, include_ai):
+    snapshot = grammar_snapshot()
     if n_clicks is None:
         return no_update, no_update, no_update, False, no_update
     
     try:
         # Convert informants data from store
-        informants_df = pd.DataFrame(informants_data) if informants_data else Informants
+        informants_df = pd.DataFrame(informants_data) if informants_data else snapshot.informants
         
         # Filter data based on selections
         if selected_informants == ['informants']:
             selected_informants = informants_df['InformantID'].tolist()
         if selected_items == ['grammaritems']:
-            selected_items = GrammarItemsCols        
+            selected_items = snapshot.items
         # Get filtered data
         data = retrieve_data.getGrammarData(imputed=True, participants=selected_informants, columns=selected_items, include_ai=include_ai)
         informant_data = informants_df[informants_df['InformantID'].isin(selected_informants)].copy()
@@ -5927,10 +5929,11 @@ def update_preset_options(type_switch_checked):
     If Type = "Mode difference" (checked=True), exclude "Top 15", "Mode: Spoken", "Mode: written".
     If Type = "Individual items" (checked=False), show all presets.
     """
+    snapshot = grammar_snapshot()
     if type_switch_checked:
         # Filter out mode-related presets when in item difference mode
         filtered_presets = [
-            p for p in item_presets 
+            p for p in snapshot.presets
             if p['label'] not in ['Top 15 spoken', 'Mode: Spoken', 'Mode: written']
         ]
         filtered_data = build_preset_multiselect_data(filtered_presets)
@@ -5939,8 +5942,8 @@ def update_preset_options(type_switch_checked):
         return filtered_data, filter_data
     else:
         # Return all presets in individual items mode
-        filter_data = [{'label': p['label'], 'value': p['label']} for p in item_presets]
-        return labels_dict, filter_data
+        filter_data = [{'label': p['label'], 'value': p['label']} for p in snapshot.presets]
+        return build_preset_multiselect_data(snapshot.presets), filter_data
 
 @callback(
     [Output('grammarItemsTree', 'data'),
@@ -5956,10 +5959,11 @@ def update_grammar_items_tree(type_switch_checked, pending_items):
     If pending_items is set (from a paste operation that also changed the type switch),
     apply those items instead of starting empty, then clear the pending store.
     """
+    snapshot = grammar_snapshot()
     if not type_switch_checked:
-        meta = grammarMeta.copy(deep=True)
+        meta = snapshot.meta.copy(deep=True)
     else:
-        meta = grammarMetaPairs.copy(deep=True)
+        meta = snapshot.meta_pairs.copy(deep=True)
     tree_data = drawGrammarItemsTree(meta, pairs=type_switch_checked)
     # Use pending items from paste restore if available, otherwise start empty
     checked_items = pending_items if pending_items else []

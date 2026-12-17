@@ -5,6 +5,7 @@ import io
 import sqlite3
 import pandas as pd
 from dash import dcc
+from pages.data.database_versions import active_database
 
 import plotly.express as px
 
@@ -48,13 +49,15 @@ class Conf:
     debug: bool = True  # write print outputs in console for debugging
     source: str = 'sqlite'  # where to get the data from; options: 'sqlite' for sqlite db file
 
-# to do: if local, use sqlite?
-#if Conf.source == 'sqlite':
-    #db_connection = sqlite3.connect(Conf.sqliteFile)
-    #db_connection = SA.create_engine(f"sqlite:///{Conf.dataDir}BSLVC_sqlite.db")
-#Conf.dataDir  = os.path.join(os.path.dirname(__file__), "assets/data", "BSLVC_sqlite.db")
-# or
-#Conf.sqliteFile = os.environ.get('DATABASE_PATH', '/app/assets/data/BSLVC_sqlite.db')
+
+def current_database():
+    return active_database(Conf.sqliteFile)
+
+
+def connect_database():
+    return sqlite3.connect(current_database().path.as_uri() + "?mode=ro", uri=True)
+
+
 # Participants to exclude from all queries, appear to be outliers
 EXCLUDED_PARTICIPANTS = ["GIB10-041m17","GIB10-042m17", "IND24-0105", "PR15-039m23", "SC16-405f16"]
 
@@ -219,18 +222,7 @@ def get_color_for_variety(type="lexical"):
 
 def get_database_version():
     """Get the database version from the DatabaseMetadata table"""
-    try:
-        if Conf.source == 'sqlite':
-            db_connection = sqlite3.connect(Conf.sqliteFile)
-            cursor = db_connection.cursor()
-            cursor.execute("SELECT Version FROM DatabaseMetadata LIMIT 1")
-            result = cursor.fetchone()
-            db_connection.close()
-            if result:
-                return result[0]
-    except Exception as e:
-        print(f"[WARNING] Could not retrieve database version: {e}")
-    return "Unknown"
+    return current_database().version
 
 
 # Helper function for inner join on two lists
@@ -259,7 +251,7 @@ def getMajorVarieties():
     SQLstatement += " GROUP BY I.MainVariety HAVING COUNT(*) >= 10"
     
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     
     data = pd.read_sql(SQLstatement, con=db_connection)
     
@@ -273,7 +265,7 @@ def getInformantCols():
     # returns a list with the column names of the Informants table
     # Dynamically loads column names from the database
 
-    db_connection = sqlite3.connect(Conf.sqliteFile)
+    db_connection = connect_database()
     cursor = db_connection.cursor()
     cursor.execute("PRAGMA table_info(Informants)")
     columns = [row[1] for row in cursor.fetchall()]  # row[1] contains the column name
@@ -382,7 +374,7 @@ def getLexicalMeta():
     columns = getLexicalItemsCols()
 
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     lexical_columns = pd.read_sql(
         'SELECT "Item offline", "British", "American" FROM LexicalColumns',
         con=db_connection,
@@ -479,7 +471,7 @@ def getInformantData(columns = None, informants = None, varieties = None, includ
     # to do: rewrite so that filtering is done in SQL not via pandas
     SQLstatement = 'SELECT * FROM Informants'
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -550,7 +542,7 @@ def getInformantDataGrammar(columns = None, participants = None, varieties = Non
                       WHERE I.InformantID IN ({grammar_ids_query})'''
     
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -585,7 +577,7 @@ def getInformantDataGrammar(columns = None, participants = None, varieties = Non
     if not imputed:
         # For non-imputed data, get variety counts from the imputed dataset for consistency
         if Conf.source == 'sqlite':
-            db_connection_ref = sqlite3.connect(Conf.sqliteFile)
+            db_connection_ref = connect_database()
         
         # Get variety counts from imputed dataset
         imputed_variety_query = """
@@ -682,7 +674,7 @@ def getSurveyCount():
             MainVariety;
         """
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -720,7 +712,7 @@ def getParticipantsByMissingData(max_missing_percent=0):
     """
     
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     
     data = pd.read_sql(SQLstatement, con=db_connection)
     
@@ -764,7 +756,7 @@ def getLexicalData(imputed=False):
     else:
         SQLstatement = "SELECT * FROM BSLVC_Lexical"
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -850,7 +842,7 @@ def getGrammarData(imputed=False,pairs=False, regional_mapping=False, include_ai
             SQLstatement = SQLstatement + WhereClause
         
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -888,7 +880,7 @@ def getGrammarData(imputed=False,pairs=False, regional_mapping=False, include_ai
     if not imputed:
         # For non-imputed data, get variety counts from the imputed dataset for consistency
         if Conf.source == 'sqlite':
-            db_connection = sqlite3.connect(Conf.sqliteFile)
+            db_connection = connect_database()
         
         # Get variety counts from imputed dataset
         imputed_variety_query = """
@@ -997,7 +989,7 @@ def getAllData(imputed=False):
     else:
         SQLstatement = "SELECT * FROM BSLVC_ALL"
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()
@@ -1034,7 +1026,7 @@ def getGrammarMeta(type="all_items"):
         # Use SQLite string concatenation syntax (||) instead of CONCAT
         SQLstatement = "SELECT question_code, (question_code || '-' || also_in_item) as item_pair, also_in_item as question_code_written,  section, item, feature, group_ewave,group_finegrained, variant_detail, feature_ewave, feature_ewave_id FROM bslvc_meta where section = 'Spoken'"
     if Conf.source == 'sqlite':
-        db_connection = sqlite3.connect(Conf.sqliteFile)
+        db_connection = connect_database()
     data = pd.read_sql(SQLstatement, con=db_connection)
     if Conf.source == 'sqlite':
         db_connection.close()

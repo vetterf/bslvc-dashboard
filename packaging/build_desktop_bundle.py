@@ -29,6 +29,7 @@ BUILD_DIR = REPO_ROOT / "build"
 DEFAULT_BUNDLE_PREFIX = "bslvc-dashboard"
 DATABASE_REPO = "https://github.com/vetterf/bslvc-database"
 DATABASE_FILENAME = "BSLVC_sqlite.db"
+DATABASE_ARCHIVE_TAGS = ("v.1.0", "v.1.2", "v.1.3")
 MAPPING_SOURCE_PATHS = [
     REPO_ROOT / "data" / "advanced_regional_mapping.csv",
     REPO_ROOT / "assets" / "data" / "advanced_regional_mapping.csv",
@@ -152,6 +153,10 @@ def ensure_database_file(runtime_root: Path, source_override: str | None) -> Pat
         if not source_path.exists():
             raise FileNotFoundError(f"Database file not found: {source_path}")
         shutil.copy2(source_path, destination)
+        for tag in DATABASE_ARCHIVE_TAGS:
+            archive = source_path.parent / f"BSLVC_sqlite_{tag}.db"
+            if archive.is_file():
+                shutil.copy2(archive, data_dir / archive.name)
         return destination
 
     with tempfile.TemporaryDirectory(prefix="bslvc-database-") as temp_repo_dir:
@@ -161,6 +166,15 @@ def ensure_database_file(runtime_root: Path, source_override: str | None) -> Pat
         if not candidate.exists():
             raise FileNotFoundError(f"Database file was not found in {DATABASE_REPO}")
         shutil.copy2(candidate, destination)
+        for tag in DATABASE_ARCHIVE_TAGS:
+            run(["git", "-C", str(temp_repo), "fetch", "--depth", "1", "origin",
+                 f"refs/tags/{tag}:refs/tags/{tag}"])
+            with (data_dir / f"BSLVC_sqlite_{tag}.db").open("wb") as archive:
+                subprocess.run(
+                    ["git", "-C", str(temp_repo), "show", f"{tag}:{DATABASE_FILENAME}"],
+                    stdout=archive,
+                    check=True,
+                )
 
     return destination
 

@@ -3,18 +3,20 @@ Ran into deserialization problems when packaging the app via PyInstaller on Wind
 """
 import hashlib
 import os
+from dataclasses import dataclass
+from functools import lru_cache
 
 import diskcache as dc
 import pandas as pd
 
 import pages.data.retrieve_data as retrieve_data
+from pages.data.database_versions import database_scope
 from pages.data.grammarFunctions import (
     getUMAPplot,
     UMAP_FIGURE_VERSION,
     getColorGroupingsFromFigure,
     expand_presets_to_items,
     generate_dynamic_presets,
-    build_preset_multiselect_data,
 )
 
 from dash import callback, Output, Input, State
@@ -42,20 +44,37 @@ except (OSError, PermissionError) as e:
 
 plot_cache = dc.Cache(cache_dir)
 
-# Data needed by the UMAP computation, kept separate from grammar.py's UI globals.
-# grammar.py imports these back so existing call sites elsewhere keep working.
-GrammarItemsCols = retrieve_data.getGrammarItemsCols()
-GrammarItemsColsPairs = retrieve_data.getGrammarItemsCols("item_pairs")
-grammarMeta = retrieve_data.getGrammarMeta()
-Informants = retrieve_data.getInformantDataGrammar(imputed=True)
+@dataclass(frozen=True)
+class GrammarSnapshot:
+    items: list[str]
+    pairs: list[str]
+    meta: pd.DataFrame
+    meta_pairs: pd.DataFrame
+    informants: pd.DataFrame
+    presets: list[dict]
 
-item_presets = generate_dynamic_presets(grammarMeta)
-labels_dict = build_preset_multiselect_data(item_presets)
+
+@lru_cache(maxsize=8)
+def _grammar_snapshot(identity):
+    meta = retrieve_data.getGrammarMeta()
+    return GrammarSnapshot(
+        items=retrieve_data.getGrammarItemsCols(),
+        pairs=retrieve_data.getGrammarItemsCols("item_pairs"),
+        meta=meta,
+        meta_pairs=retrieve_data.getGrammarMeta("item_pairs"),
+        informants=retrieve_data.getInformantDataGrammar(imputed=True),
+        presets=generate_dynamic_presets(meta),
+    )
+
+
+def grammar_snapshot():
+    return _grammar_snapshot(retrieve_data.current_database().identity)
 
 
 def create_plot_cache_key(participants, items, n_neighbours, min_dist, distance_metric, standardize, densemap, dens_lambda, pairs, regional_mapping=False, include_ai=False, umap_3d=False, umap_4d=False):
     """Create a unique cache key for plot parameters"""
     key_data = {
+        'database': retrieve_data.current_database().identity,
         'figure_version': UMAP_FIGURE_VERSION,
         'participants': sorted(participants) if participants else 'all',
         'items': sorted(items) if items else 'all', 
@@ -87,9 +106,9 @@ def get_cached_umap_plot(participants, items, n_neighbours, min_dist, distance_m
             return cached
         return cached, {}
     
-    # Use provided informants or fall back to module-level Informants
+    # Use the supplied participant data (which may include regional mapping).
     if informants is None:
-        informants_df = Informants
+        informants_df = grammar_snapshot().informants
     else:
         # Convert from dict if needed
         if isinstance(informants, list):
@@ -101,10 +120,10 @@ def get_cached_umap_plot(participants, items, n_neighbours, min_dist, distance_m
     # Get data filtered by participants to ensure cache consistency
     if not pairs:
         grammarData = retrieve_data.getGrammarData(imputed=True, participants=participants, columns=items, regional_mapping=regional_mapping, include_ai=include_ai)
-        grammarCols = GrammarItemsCols
+        grammarCols = grammar_snapshot().items
     else:
         grammarData = retrieve_data.getGrammarData(imputed=True, participants=participants, columns=items, pairs=True, regional_mapping=regional_mapping, include_ai=include_ai)
-        grammarCols = GrammarItemsColsPairs
+        grammarCols = grammar_snapshot().pairs
 
     plot, quality_metrics = getUMAPplot(
         grammarData=grammarData,
@@ -140,9 +159,9 @@ def normalize_tree_selection(selected_informants, selected_items):
         Tuple of (normalized_informants, normalized_items)
     """
     if selected_informants == ['informants']:
-        selected_informants = Informants['InformantID'].values.tolist()
+        selected_informants = grammar_snapshot().informants['InformantID'].values.tolist()
     if selected_items == ['grammaritems']:
-        selected_items = GrammarItemsCols
+        selected_items = grammar_snapshot().items
     return selected_informants, selected_items
 
 
@@ -171,27 +190,37 @@ def normalize_tree_selection(selected_informants, selected_items):
     State('use-imputed-data-switch', 'checked'),
     State('informants-store', 'data'),  # Add informants store
     State('england-mapping-param', 'data'),  # Add england mapping parameter
-    State('include-ai-param', 'data')],  # Add AI participants parameter
+    State('include-ai-param', 'data'),
+    State('database-version', 'data')],
     prevent_initial_call=True,
     background=True,
     running=[(Output("grammar_running","data"),True,False)]
 )
 def compute_umap_background(trigger_data, selected_informants, items, n_neighbours, 
                            min_dist, selected_presets, distance_metric, 
-                           standardize_participant_ratings, densemap, dens_lambda, umap_3d, umap_4d, pairs, use_imputed, informants_data, regional_mapping, include_ai):
+                           standardize_participant_ratings, densemap, dens_lambda, umap_3d, umap_4d, pairs, use_imputed, informants_data, regional_mapping, include_ai, database_version):
+    with database_scope(database_version["key"], retrieve_data.Conf.sqliteFile, identity=database_version["identity"]):
+        return _compute_umap_background(
+            trigger_data, selected_informants, items, n_neighbours, min_dist,
+            selected_presets, distance_metric, standardize_participant_ratings,
+            densemap, dens_lambda, umap_3d, umap_4d, pairs, use_imputed,
+            informants_data, regional_mapping, include_ai,
+        )
+
+
+def _compute_umap_background(trigger_data, selected_informants, items, n_neighbours,
+                             min_dist, selected_presets, distance_metric,
+                             standardize_participant_ratings, densemap, dens_lambda,
+                             umap_3d, umap_4d, pairs, use_imputed, informants_data,
+                             regional_mapping, include_ai):
     """Compute UMAP in background - this is the slow operation"""
     if trigger_data is None:
         raise PreventUpdate
     
-    import hashlib
-    
-    def _hash_list(lst):
-        return hashlib.md5(str(sorted(lst)).encode()).hexdigest() if lst else "all"
-    
     # If presets were selected, expand them to item codes
     preset_items = None
     if selected_presets and isinstance(selected_presets, (list, tuple)):
-        preset_items = expand_presets_to_items(selected_presets, item_presets)
+        preset_items = expand_presets_to_items(selected_presets, grammar_snapshot().presets)
 
     # Normalize tree selections using helper function. If preset_items is provided, use those instead of tree items
     if preset_items:

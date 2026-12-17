@@ -534,6 +534,8 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
     mode_suffix = ("_pairs" if pairs else "") + (f"_leiden{leiden_resolution}" if leiden else "")
     style_suffix = f"{mode_suffix}_stylev{UMAP_FIGURE_VERSION}"
     preset_filename = f"umap_{umap_informants_hash}_{items_hash}_{n_neighbours}_{min_dist}_{distance_metric}_{standardize}_{densemap}_{dens_lambda if densemap else 'nd'}{regional_suffix}{dim_suffix}{style_suffix}.pkl"
+    database_identity = retrieve_data.current_database().identity
+    preset_dir = os.path.join(preset_dir, database_identity)
     preset_path = os.path.join(preset_dir, preset_filename)
     if os.path.exists(preset_path) and not force_rerender:
         try:

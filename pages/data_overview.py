@@ -1,29 +1,47 @@
+from dataclasses import dataclass
+from functools import lru_cache
 import dash_mantine_components as dmc
 from dash import register_page, dcc, callback, Output, Input
 import pages.data.retrieve_data as retrieve_data
 import plotly.express as px
 import pandas as pd
 import numpy as np
-import sqlite3
 from dash_iconify import DashIconify
 import dash_ag_grid as dag
 
 register_page(__name__, path="/data-overview", name="Data Overview")
 
-# Load data
-Informants = retrieve_data.getInformantData()
-grammarData = retrieve_data.getGrammarData(imputed=False)
-grammarMeta = retrieve_data.getGrammarMeta()
-GrammarItemsCols = retrieve_data.getGrammarItemsCols()
+@dataclass(frozen=True)
+class OverviewSnapshot:
+    informants: pd.DataFrame
+    grammar_data: pd.DataFrame
+    grammar_meta: pd.DataFrame
+    grammar_items: list[str]
+    lexical_data: pd.DataFrame
+    lexical_items: list[str]
+    feature_groups: dict
 
-try:
-    lexicalData = retrieve_data.getLexicalData(imputed=False)
-    LexicalItemsCols = retrieve_data.getLexicalItemsCols()
-    HAS_LEXICAL = True
-except:
-    lexicalData = pd.DataFrame()
-    LexicalItemsCols = []
-    HAS_LEXICAL = False
+    @property
+    def has_lexical(self):
+        return bool(self.lexical_items)
+
+
+@lru_cache(maxsize=4)
+def _load_snapshot(identity):
+    grammar_meta = retrieve_data.getGrammarMeta()
+    return OverviewSnapshot(
+        informants=retrieve_data.getInformantData(),
+        grammar_data=retrieve_data.getGrammarData(imputed=False),
+        grammar_meta=grammar_meta,
+        grammar_items=retrieve_data.getGrammarItemsCols(),
+        lexical_data=retrieve_data.getLexicalData(imputed=False),
+        lexical_items=retrieve_data.getLexicalItemsCols(),
+        feature_groups=generate_dynamic_feature_groups(grammar_meta),
+    )
+
+
+def overview_snapshot():
+    return _load_snapshot(retrieve_data.current_database().identity)
 
 
 def _clean_variant_label(value):
@@ -75,27 +93,28 @@ def _get_lexical_rating_distribution(series):
 
 def get_lexical_variant_map():
     """Map lexical data columns to British/American labels from LexicalColumns."""
+    snapshot = overview_snapshot()
     variant_map = {
         item: {
             "british": item,
             "american": item,
             "axis_label": item,
         }
-        for item in LexicalItemsCols
+        for item in snapshot.lexical_items
     }
 
-    if not HAS_LEXICAL or not LexicalItemsCols:
+    if not snapshot.has_lexical or not snapshot.lexical_items:
         return variant_map
 
     try:
-        db_connection = sqlite3.connect(retrieve_data.Conf.sqliteFile)
+        db_connection = retrieve_data.connect_database()
         lexical_columns = pd.read_sql(
             'SELECT "British", "American" FROM LexicalColumns',
             con=db_connection,
         )
         db_connection.close()
 
-        for idx, item in enumerate(LexicalItemsCols):
+        for idx, item in enumerate(snapshot.lexical_items):
             if idx >= len(lexical_columns):
                 break
 
@@ -122,7 +141,7 @@ def get_lexical_variant_map():
 
     return variant_map
 
-def generate_dynamic_feature_groups():
+def generate_dynamic_feature_groups(grammarMeta):
     """Generate feature groups dynamically from grammar metadata, similar to grammar.py"""
     groups = {
         'mode': {},
@@ -162,24 +181,21 @@ def generate_dynamic_feature_groups():
     
     return groups
 
-# Generate all feature groups
-FEATURE_GROUPS = generate_dynamic_feature_groups()
-
-
 def create_summary_card():
     """Create summary statistics card with map"""
-    total_participants = len(Informants)
-    total_grammar_items = len(GrammarItemsCols)
-    total_lexical_items = len(LexicalItemsCols) if HAS_LEXICAL else 0
-    varieties = Informants[Informants['MainVariety'] != 'Other']['MainVariety'].nunique()
-    years = sorted(Informants['Year'].dropna().unique())
+    snapshot = overview_snapshot()
+    total_participants = len(snapshot.informants)
+    total_grammar_items = len(snapshot.grammar_items)
+    total_lexical_items = len(snapshot.lexical_items) if snapshot.has_lexical else 0
+    varieties = snapshot.informants[snapshot.informants['MainVariety'] != 'Other']['MainVariety'].nunique()
+    years = sorted(snapshot.informants['Year'].dropna().unique())
     year_range = f"{int(min(years))}-{int(max(years))}" if len(years) > 0 else "N/A"
     
     # Calculate completion rates
-    grammar_participants = grammarData['InformantID'].nunique() if not grammarData.empty else 0
-    lexical_participants = total_participants if HAS_LEXICAL else 0
-    both_sections = len(set(grammarData['InformantID'].unique() if not grammarData.empty else []) & 
-                         set(lexicalData['InformantID'].unique() if HAS_LEXICAL and not lexicalData.empty else []))
+    grammar_participants = snapshot.grammar_data['InformantID'].nunique() if not snapshot.grammar_data.empty else 0
+    lexical_participants = total_participants if snapshot.has_lexical else 0
+    both_sections = len(set(snapshot.grammar_data['InformantID'].unique() if not snapshot.grammar_data.empty else []) &
+                         set(snapshot.lexical_data['InformantID'].unique() if snapshot.has_lexical and not snapshot.lexical_data.empty else []))
     
     return dmc.AccordionItem([
         dmc.AccordionControl(
@@ -243,21 +259,22 @@ def create_summary_card():
 
 def create_participants_plot():
     """Create stacked bar chart of participants per variety"""
+    snapshot = overview_snapshot()
     # Check if participants have grammar data by looking at A1 or G1 columns
     grammar_participants = set()
-    if not grammarData.empty:
+    if not snapshot.grammar_data.empty:
         # A participant has grammar data if A1 or G1 is not "ND"
         for col in ['A1', 'G1']:
-            if col in grammarData.columns:
-                has_data = grammarData[grammarData[col] != 'ND']['InformantID'].unique()
+            if col in snapshot.grammar_data.columns:
+                has_data = snapshot.grammar_data[snapshot.grammar_data[col] != 'ND']['InformantID'].unique()
                 grammar_participants.update(has_data)
     
     # All participants have lexical data (as stated)
-    lexical_participants = set(Informants['InformantID'].unique())
+    lexical_participants = set(snapshot.informants['InformantID'].unique())
     
     # Create participation summary
     participant_data = []
-    for _, row in Informants.iterrows():
+    for _, row in snapshot.informants.iterrows():
         informant_id = row['InformantID']
         variety = row['MainVariety']
         
@@ -325,11 +342,12 @@ def create_participants_map(show_labels=False):
     (grammar + lexical vs. lexical only). All markers have uniform size.
     Varieties without geographic coordinates are excluded.
     """
+    snapshot = overview_snapshot()
     import plotly.graph_objects as go
     
     # Get grammar and lexical participant IDs
-    grammar_ids = set(grammarData['InformantID'].unique() if not grammarData.empty else [])
-    lexical_ids = set(lexicalData['InformantID'].unique() if HAS_LEXICAL and not lexicalData.empty else [])
+    grammar_ids = set(snapshot.grammar_data['InformantID'].unique() if not snapshot.grammar_data.empty else [])
+    lexical_ids = set(snapshot.lexical_data['InformantID'].unique() if snapshot.has_lexical and not snapshot.lexical_data.empty else [])
     
     # Mapping varieties to coordinates
     variety_coords = {
@@ -359,11 +377,11 @@ def create_participants_map(show_labels=False):
     # Collect marker data
     markers = []
     
-    for variety in Informants['MainVariety'].unique():
+    for variety in snapshot.informants['MainVariety'].unique():
         if variety not in variety_coords:
             continue
             
-        variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
+        variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
         
         # Count different categories
         both_count = len([id for id in variety_informants if id in grammar_ids and id in lexical_ids])
@@ -486,12 +504,13 @@ def create_participants_map(show_labels=False):
 
 def create_participants_year_table():
     """Create heatmap showing distribution of participants per year and variety"""
+    snapshot = overview_snapshot()
     # Get grammar and lexical participant IDs
-    grammar_ids = set(grammarData['InformantID'].unique() if not grammarData.empty else [])
-    lexical_ids = set(lexicalData['InformantID'].unique() if HAS_LEXICAL and not lexicalData.empty else [])
+    grammar_ids = set(snapshot.grammar_data['InformantID'].unique() if not snapshot.grammar_data.empty else [])
+    lexical_ids = set(snapshot.lexical_data['InformantID'].unique() if snapshot.has_lexical and not snapshot.lexical_data.empty else [])
     
     # Get data grouped by year and variety
-    year_variety = Informants.groupby(['Year', 'MainVariety'], observed=True).size().reset_index(name='Count')
+    year_variety = snapshot.informants.groupby(['Year', 'MainVariety'], observed=True).size().reset_index(name='Count')
     year_variety_pivot = year_variety.pivot(index='MainVariety', columns='Year', values='Count').fillna(0).astype(int)
     
     # Sort alphabetically by variety (index)
@@ -507,8 +526,8 @@ def create_participants_year_table():
         row_hover = []
         for year in year_variety_pivot.columns:
             # Get informants for this variety-year combination
-            mask = (Informants['MainVariety'] == variety) & (Informants['Year'] == year)
-            variety_year_informants = Informants[mask]['InformantID'].unique()
+            mask = (snapshot.informants['MainVariety'] == variety) & (snapshot.informants['Year'] == year)
+            variety_year_informants = snapshot.informants[mask]['InformantID'].unique()
             
             total = len(variety_year_informants)
             both_count = len([id for id in variety_year_informants if id in grammar_ids and id in lexical_ids])
@@ -560,7 +579,7 @@ def create_participants_year_table():
 def create_age_gender_histogram():
     """Create histogram showing distribution of participants by age and gender"""
     # Prepare data
-    df = Informants[['Age', 'Gender']].copy()
+    df = overview_snapshot().informants[['Age', 'Gender']].copy()
     
     # Remove missing values
     df = df.dropna(subset=['Age', 'Gender'])
@@ -608,7 +627,7 @@ def create_grammar_items_table():
     the item codes are combined (e.g., 'A6, K14') and section shows 'Spoken & Written'.
     If a sentence appears only once, section shows 'Written only'.
     """
-    meta = grammarMeta.copy()
+    meta = overview_snapshot().grammar_meta.copy()
     
     # Group by sentence and aggregate metadata
     # For sentences that appear twice, combine the item codes and mark as "Spoken & Written"
@@ -721,6 +740,7 @@ def create_grammar_items_table():
 
 def create_feature_groups_accordion():
     """Create tabbed accordion with feature group descriptions organized by category"""
+    snapshot = overview_snapshot()
     
     def create_accordion_for_category(category_groups):
         """Helper function to create an accordion for a specific category of groups"""
@@ -731,7 +751,7 @@ def create_feature_groups_accordion():
         
         for group_name, group_info in sorted_groups:
             # Get sentences for the items in this group
-            group_items_meta = grammarMeta[grammarMeta['question_code'].isin(group_info['items'])][['question_code', 'item']].copy()
+            group_items_meta = snapshot.grammar_meta[snapshot.grammar_meta['question_code'].isin(group_info['items'])][['question_code', 'item']].copy()
             
             if group_items_meta.empty:
                 # If no items found, still show the group with a note
@@ -793,8 +813,8 @@ def create_feature_groups_accordion():
     
     # Use linguistic groups from metadata
     merged_groups = {}
-    if FEATURE_GROUPS['group']:
-        merged_groups.update(FEATURE_GROUPS['group'])
+    if snapshot.feature_groups['group']:
+        merged_groups.update(snapshot.feature_groups['group'])
     
     # Create tabs for each category
     tabs = []
@@ -809,10 +829,10 @@ def create_feature_groups_accordion():
         )
     
     # eWAVE feature groups
-    if FEATURE_GROUPS['ewave']:
+    if snapshot.feature_groups['ewave']:
         tabs.append(
             dmc.TabsPanel(
-                create_accordion_for_category(FEATURE_GROUPS['ewave']),
+                create_accordion_for_category(snapshot.feature_groups['ewave']),
                 value="ewave"
             )
         )
@@ -824,7 +844,7 @@ def create_feature_groups_accordion():
                     dmc.Group([
                         DashIconify(icon="tabler:world", width=16),
                         dmc.Text("eWAVE Features", size="sm"),
-                        dmc.Badge(str(len(FEATURE_GROUPS['ewave'])), size="sm", variant="light")
+                        dmc.Badge(str(len(snapshot.feature_groups['ewave'])), size="sm", variant="light")
                     ], gap="xs"),
                     value="ewave"
                 ),
@@ -848,7 +868,8 @@ def create_feature_groups_accordion():
 
 def create_lexical_items_plot():
     """Create dot plot of lexical items with mean scores by variety"""
-    if not HAS_LEXICAL or lexicalData.empty:
+    snapshot = overview_snapshot()
+    if not snapshot.has_lexical or snapshot.lexical_data.empty:
         return dmc.Alert(
             "Lexical data not available",
             title="Info",
@@ -860,22 +881,22 @@ def create_lexical_items_plot():
     plot_data = []
     item_overall_means = {}
     
-    for item in LexicalItemsCols:
-        if item in lexicalData.columns:
+    for item in snapshot.lexical_items:
+        if item in snapshot.lexical_data.columns:
             # Convert to numeric first
-            item_values = pd.to_numeric(lexicalData[item], errors='coerce')
+            item_values = pd.to_numeric(snapshot.lexical_data[item], errors='coerce')
             
             # Calculate overall mean for sorting
             overall_mean = item_values.mean()
             item_overall_means[item] = overall_mean if pd.notna(overall_mean) else 0
             
             # Calculate means per variety
-            for variety in Informants['MainVariety'].unique():
+            for variety in snapshot.informants['MainVariety'].unique():
                 # Get informants for this variety
-                variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
+                variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
                 
                 # Filter lexical data for this variety
-                variety_mask = lexicalData['InformantID'].isin(variety_informants)
+                variety_mask = snapshot.lexical_data['InformantID'].isin(variety_informants)
                 variety_values = item_values[variety_mask]
                 
                 mean_val = variety_values.mean()
@@ -927,7 +948,8 @@ def create_lexical_items_plot():
 
 def create_lexical_items_heatmap():
     """Create heatmap of lexical items with mean scores by variety"""
-    if not HAS_LEXICAL or lexicalData.empty:
+    snapshot = overview_snapshot()
+    if not snapshot.has_lexical or snapshot.lexical_data.empty:
         return dmc.Alert(
             "Lexical data not available",
             title="Info",
@@ -937,7 +959,7 @@ def create_lexical_items_heatmap():
 
     lexical_variant_map = get_lexical_variant_map()
 
-    lexical_item_columns = [item for item in LexicalItemsCols if item in lexicalData.columns]
+    lexical_item_columns = [item for item in snapshot.lexical_items if item in snapshot.lexical_data.columns]
     if not lexical_item_columns:
         return dmc.Alert(
             "No lexical item columns available",
@@ -946,15 +968,15 @@ def create_lexical_items_heatmap():
             icon=DashIconify(icon="tabler:info-circle")
         )
 
-    varieties = [v for v in Informants['MainVariety'].dropna().unique()]
+    varieties = [v for v in snapshot.informants['MainVariety'].dropna().unique()]
 
     # Cache variety subsets and compute variety-level grand means across all lexical items.
     variety_data_cache = {}
     variety_participant_counts = {}
     variety_overall_means = {}
     for variety in varieties:
-        variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
-        variety_subset = lexicalData[lexicalData['InformantID'].isin(variety_informants)]
+        variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
+        variety_subset = snapshot.lexical_data[snapshot.lexical_data['InformantID'].isin(variety_informants)]
         if variety_subset.empty:
             continue
 
@@ -1136,7 +1158,8 @@ def create_lexical_items_heatmap():
 
 def create_lexical_statistics_panel():
     """Create statistical summary panel for lexical data"""
-    if not HAS_LEXICAL or lexicalData.empty:
+    snapshot = overview_snapshot()
+    if not snapshot.has_lexical or snapshot.lexical_data.empty:
         return dmc.Alert(
             "Lexical data not available",
             title="Info",
@@ -1147,16 +1170,16 @@ def create_lexical_statistics_panel():
     # Calculate statistics per variety
     stats_by_variety = []
     
-    for variety in sorted(Informants['MainVariety'].unique()):
+    for variety in sorted(snapshot.informants['MainVariety'].unique()):
         # Get informants for this variety
-        variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
+        variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
         
         # Filter lexical data for this variety
-        variety_data = lexicalData[lexicalData['InformantID'].isin(variety_informants)]
+        variety_data = snapshot.lexical_data[snapshot.lexical_data['InformantID'].isin(variety_informants)]
         
         # Collect all lexical values for this variety
         all_values = []
-        for item in LexicalItemsCols:
+        for item in snapshot.lexical_items:
             if item in variety_data.columns:
                 values = pd.to_numeric(variety_data[item], errors='coerce').dropna()
                 all_values.extend(values.tolist())
@@ -1204,7 +1227,8 @@ def create_lexical_statistics_panel():
 
 def create_grammar_coverage_plot():
     """Create visualization showing grammar feature group coverage per variety"""
-    if grammarData.empty:
+    snapshot = overview_snapshot()
+    if snapshot.grammar_data.empty:
         return dmc.Alert(
             "Grammar data not available",
             title="Info",
@@ -1215,13 +1239,13 @@ def create_grammar_coverage_plot():
     # Calculate coverage per feature group and variety (using group_finegrained groups)
     coverage_data = []
     
-    for group_name, group_info in FEATURE_GROUPS['group'].items():
-        for variety in sorted(Informants['MainVariety'].unique()):
+    for group_name, group_info in snapshot.feature_groups['group'].items():
+        for variety in sorted(snapshot.informants['MainVariety'].unique()):
             # Get informants for this variety
-            variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
+            variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
             
             # Filter grammar data for this variety
-            variety_data = grammarData[grammarData['InformantID'].isin(variety_informants)]
+            variety_data = snapshot.grammar_data[snapshot.grammar_data['InformantID'].isin(variety_informants)]
             
             if variety_data.empty:
                 continue
@@ -1264,7 +1288,7 @@ def create_grammar_coverage_plot():
         color='Variety',
         barmode='group',
         template='simple_white',
-        height=max(400, len(FEATURE_GROUPS['group']) * 40),
+        height=max(400, len(snapshot.feature_groups['group']) * 40),
         hover_data=['Items Covered']
     )
     
@@ -1282,27 +1306,28 @@ def create_grammar_coverage_plot():
 
 def get_lexical_items_data():
     """Helper function to get lexical items data for table and download"""
-    if not HAS_LEXICAL or lexicalData.empty:
+    snapshot = overview_snapshot()
+    if not snapshot.has_lexical or snapshot.lexical_data.empty:
         return pd.DataFrame()
     
     # Calculate mean per item and variety
     lexical_summary = []
-    for item in LexicalItemsCols:
-        if item in lexicalData.columns:
+    for item in snapshot.lexical_items:
+        if item in snapshot.lexical_data.columns:
             # Convert to numeric first
-            item_values = pd.to_numeric(lexicalData[item], errors='coerce')
+            item_values = pd.to_numeric(snapshot.lexical_data[item], errors='coerce')
             
             # Calculate overall mean
             overall_mean = item_values.mean()
             
             # Calculate means per variety
             variety_means = {}
-            for variety in Informants['MainVariety'].unique():
+            for variety in snapshot.informants['MainVariety'].unique():
                 # Get informants for this variety
-                variety_informants = Informants[Informants['MainVariety'] == variety]['InformantID'].unique()
+                variety_informants = snapshot.informants[snapshot.informants['MainVariety'] == variety]['InformantID'].unique()
                 
                 # Filter lexical data for this variety
-                variety_mask = lexicalData['InformantID'].isin(variety_informants)
+                variety_mask = snapshot.lexical_data['InformantID'].isin(variety_informants)
                 variety_values = item_values[variety_mask]
                 
                 mean_val = variety_values.mean()
@@ -1319,7 +1344,8 @@ def get_lexical_items_data():
 
 def create_lexical_items_table():
     """Create table of lexical items with mean scores"""
-    if not HAS_LEXICAL or lexicalData.empty:
+    snapshot = overview_snapshot()
+    if not snapshot.has_lexical or snapshot.lexical_data.empty:
         return dmc.Alert(
             "Lexical data not available",
             title="Info",
@@ -1342,7 +1368,7 @@ def create_lexical_items_table():
         {'field': 'Overall Mean', 'width': 120, 'type': 'numericColumn'}
     ]
     
-    for variety in Informants['MainVariety'].unique():
+    for variety in snapshot.informants['MainVariety'].unique():
         if variety in df_lexical.columns:
             columnDefs.append({
                 'field': variety,
@@ -1377,111 +1403,117 @@ def create_lexical_items_table():
 
 
 # Layout
-layout = dmc.Container([
-    dmc.Stack([
-        # Collapsible sections using Accordion
-        dmc.Accordion([
-            # Dataset Overview section (includes map)
-            create_summary_card(),
+def layout(**_):
+    return _build_layout(retrieve_data.current_database().identity)
+
+
+@lru_cache(maxsize=4)
+def _build_layout(identity):
+    return dmc.Container([
+        dmc.Stack([
+            # Collapsible sections using Accordion
+            dmc.Accordion([
+                # Dataset Overview section (includes map)
+                create_summary_card(),
             
-            # Participants section
-            dmc.AccordionItem([
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:users", width=20, color="#1f77b4"),
-                        dmc.Text("Participants", fw=500)
-                    ], gap="sm")
-                ),
-                dmc.AccordionPanel([
-                    dmc.Stack([
-                        dmc.Title("Age & Gender Distribution", order=5, mb="sm"),
-                        dcc.Graph(
-                            id='participants-age-gender-hist',
-                            figure=create_age_gender_histogram(),
-                            config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
-                        ),
-                        dmc.Divider(my="sm"),
-                        dmc.Title("Participants per Variety", order=5, mb="sm"),
-                        dcc.Graph(
-                            id='participants-variety-plot',
-                            figure=create_participants_plot(),
-                            config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
-                        ),
-                        dmc.Divider(my="md"),
-                        dmc.Title("Participants by Survey Year and Variety", order=5, mb="sm"),
-                        dcc.Graph(
-                            id='participants-year-heatmap',
-                            figure=create_participants_year_table(),
-                            config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
-                        )
-                    ], gap="md")
-                ])
-            ], value="participants"),
+                # Participants section
+                dmc.AccordionItem([
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:users", width=20, color="#1f77b4"),
+                            dmc.Text("Participants", fw=500)
+                        ], gap="sm")
+                    ),
+                    dmc.AccordionPanel([
+                        dmc.Stack([
+                            dmc.Title("Age & Gender Distribution", order=5, mb="sm"),
+                            dcc.Graph(
+                                id='participants-age-gender-hist',
+                                figure=create_age_gender_histogram(),
+                                config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
+                            ),
+                            dmc.Divider(my="sm"),
+                            dmc.Title("Participants per Variety", order=5, mb="sm"),
+                            dcc.Graph(
+                                id='participants-variety-plot',
+                                figure=create_participants_plot(),
+                                config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
+                            ),
+                            dmc.Divider(my="md"),
+                            dmc.Title("Participants by Survey Year and Variety", order=5, mb="sm"),
+                            dcc.Graph(
+                                id='participants-year-heatmap',
+                                figure=create_participants_year_table(),
+                                config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
+                            )
+                        ], gap="md")
+                    ])
+                ], value="participants"),
             
-            # Grammar items section
-            dmc.AccordionItem([
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:library", width=20, color="#1f77b4"),
-                        dmc.Text("Grammar Items", fw=500)
-                    ], gap="sm")
-                ),
-                dmc.AccordionPanel([
-                    dmc.Stack([
-                        dmc.Title("All Grammar Items", order=5, mb="sm"),
-                        dmc.Text(
-                            "The table below shows all unique grammatical sentences in the survey. Each sentence is shown once. If a sentence appears in both Spoken and Written sections, both item codes are listed (e.g., 'A6, K14') and the section shows 'Spoken & Written'. Sentences appearing only in the written section show 'Written only'.",
-                            size="sm",
-                            c="dimmed",
-                            mb="sm"
-                        ),
-                        create_grammar_items_table(),
-                        dmc.Divider(my="md"),
-                        dmc.Title("Feature Groups", order=5, mb="sm"),
-                        dmc.Text(
-                            "Grammar items are organized into feature groups available in the Grammar Sets page. Click each group to see its description and included items with sentences.",
-                            size="sm",
-                            c="dimmed",
-                            mb="sm"
-                        ),
-                        create_feature_groups_accordion()
-                    ], gap="md")
-                ])
-            ], value="grammar"),
+                # Grammar items section
+                dmc.AccordionItem([
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:library", width=20, color="#1f77b4"),
+                            dmc.Text("Grammar Items", fw=500)
+                        ], gap="sm")
+                    ),
+                    dmc.AccordionPanel([
+                        dmc.Stack([
+                            dmc.Title("All Grammar Items", order=5, mb="sm"),
+                            dmc.Text(
+                                "The table below shows all unique grammatical sentences in the survey. Each sentence is shown once. If a sentence appears in both Spoken and Written sections, both item codes are listed (e.g., 'A6, K14') and the section shows 'Spoken & Written'. Sentences appearing only in the written section show 'Written only'.",
+                                size="sm",
+                                c="dimmed",
+                                mb="sm"
+                            ),
+                            create_grammar_items_table(),
+                            dmc.Divider(my="md"),
+                            dmc.Title("Feature Groups", order=5, mb="sm"),
+                            dmc.Text(
+                                "Grammar items are organized into feature groups available in the Grammar Sets page. Click each group to see its description and included items with sentences.",
+                                size="sm",
+                                c="dimmed",
+                                mb="sm"
+                            ),
+                            create_feature_groups_accordion()
+                        ], gap="md")
+                    ])
+                ], value="grammar"),
             
-            # Lexical items section (if available)
-            dmc.AccordionItem([
-                dmc.AccordionControl(
-                    dmc.Group([
-                        DashIconify(icon="tabler:book-2", width=20, color="#1f77b4"),
-                        dmc.Text("Lexical Items", fw=500)
-                    ], gap="sm")
-                ),
-                dmc.AccordionPanel([
-                    dmc.Stack([
-                        dmc.Title("Lexical Items - Heatmap", order=5, mb="sm"),
-                        dmc.Text(
-                            "Heatmap showing mean scores for all lexical items across varieties. Item labels include balanced means in parentheses (equal weight per variety). Hover to inspect participant counts and response distributions (-2 to +2, NX, Null). Colors range from yellow (American variant, -2) to blue (British variant, +2).",
-                            size="sm",
-                            c="dimmed",
-                            mb="sm"
-                        ),
-                        dcc.Graph(
-                            id='lexical-items-heatmap',
-                            figure=create_lexical_items_heatmap(),
-                            config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
-                        ),
-                        #dmc.Divider(my="md"),
-                        #dmc.Title("Lexical Items - Mean Values per Variety and Item", order=5, mb="sm"),
-                        #create_lexical_items_table()
-                    ], gap="md")
-                ])
-            ], value="lexical") if HAS_LEXICAL else None,
+                # Lexical items section (if available)
+                dmc.AccordionItem([
+                    dmc.AccordionControl(
+                        dmc.Group([
+                            DashIconify(icon="tabler:book-2", width=20, color="#1f77b4"),
+                            dmc.Text("Lexical Items", fw=500)
+                        ], gap="sm")
+                    ),
+                    dmc.AccordionPanel([
+                        dmc.Stack([
+                            dmc.Title("Lexical Items - Heatmap", order=5, mb="sm"),
+                            dmc.Text(
+                                "Heatmap showing mean scores for all lexical items across varieties. Item labels include balanced means in parentheses (equal weight per variety). Hover to inspect participant counts and response distributions (-2 to +2, NX, Null). Colors range from yellow (American variant, -2) to blue (British variant, +2).",
+                                size="sm",
+                                c="dimmed",
+                                mb="sm"
+                            ),
+                            dcc.Graph(
+                                id='lexical-items-heatmap',
+                                figure=create_lexical_items_heatmap(),
+                                config={'displayModeBar': False, 'toImageButtonOptions': {'format': 'svg'}}
+                            ),
+                            #dmc.Divider(my="md"),
+                            #dmc.Title("Lexical Items - Mean Values per Variety and Item", order=5, mb="sm"),
+                            #create_lexical_items_table()
+                        ], gap="md")
+                    ])
+                ], value="lexical") if overview_snapshot().has_lexical else None,
             
-        ], variant="separated", radius="md", multiple=True, value=["overview"]),
+            ], variant="separated", radius="md", multiple=True, value=["overview"]),
         
-    ])
-], fluid=True)
+        ])
+    ], fluid=True)
 
 
 # Callback for downloading lexical table

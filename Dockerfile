@@ -18,10 +18,14 @@ COPY requirements.txt ./requirements.txt
 RUN pip install --upgrade pip certifi && pip install --no-cache-dir -r ./requirements.txt
 COPY . ./
 
-# Pull BSLVC_sqlite.db from the database repo and place it in assets/data
+# Bundle the current database and immutable snapshots of earlier releases.
 RUN git clone --depth 1 https://github.com/vetterf/bslvc-database /tmp/bslvc-database && \
     mkdir -p /assets/data && \
     cp /tmp/bslvc-database/BSLVC_sqlite.db /assets/data/BSLVC_sqlite.db && \
+    for version in v.1.0 v.1.2 v.1.3; do \
+        git -C /tmp/bslvc-database fetch --depth 1 origin "refs/tags/${version}:refs/tags/${version}" && \
+        git -C /tmp/bslvc-database show "${version}:BSLVC_sqlite.db" > "/assets/data/BSLVC_sqlite_${version}.db" || exit 1; \
+    done && \
     rm -rf /tmp/bslvc-database
 
 # Create cache directories with proper permissions

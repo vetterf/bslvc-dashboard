@@ -63,6 +63,14 @@ The heart of the dashboard are the analysis modules for the grammar and the lexi
 
 ![Data and Analysis Navigation](img/UI_data_and_analysis.png)
 
+### Database version
+
+Use **Database version** at the top of the left navigation bar to choose an installed BSLVC release. A new tab defaults to the latest snapshot, currently **BSLVC v.1.4 (20261208)**. The date comes from `DatabaseMetadata.Version` in each SQLite file.
+
+Switching reloads the current page and clears its participant and item selections, plots, and temporary analysis state. The choice is remembered while that tab is open; it does not change the database in other tabs or for other users. Data Overview, Grammar Sets, Lexical Sets, and exports all use the chosen snapshot. Manually saved settings and group color preferences are not deleted.
+
+Docker images and desktop builds include v.1.0, v.1.2, and v.1.3 alongside the latest database. For a local installation, see the [installation instructions](https://github.com/vetterf/bslvc-dashboard#installation).
+
 ### Data Overview
 
 The Data Overview page provides statistical summaries and visualizations of the BSLVC dataset, including participant demographics, geographical distribution, the grammatical items, and data completeness metrics.
@@ -521,6 +529,7 @@ The dashboard uses **DiskCache** (via the `diskcache` library) for persistent st
 UMAP (Uniform Manifold Approximation and Projection) computations are expensive and are cached based on input parameters:
 
 **Cache Key Components:**
+- Database snapshot fingerprint
 - Participant list (sorted)
 - Item list (sorted)
 - UMAP hyperparameters (n_neighbours, min_dist, distance_metric)
@@ -533,7 +542,7 @@ Cache keys are hashed using MD5 to create unique identifiers.
 
 #### Group Comparison Plot Caching
 
-Group comparison plots are also cached.
+Group comparison plots are also cached separately for each database snapshot.
 
 ### Browser-Side Storage (Dash dcc.Store)
 
@@ -575,9 +584,9 @@ dcc.Store(id="last-sociodemographic-settings", storage_type="session")
 ```
 
 **Use Cases:**
-- Last rendered plots (survive page refresh)
+- Last rendered plots (survive refreshes of the same snapshot)
 - Sociodemographic plot settings
-- Session-specific cache
+- Active database version (one per tab)
 
 #### Local Storage
 

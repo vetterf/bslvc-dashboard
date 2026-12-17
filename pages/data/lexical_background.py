@@ -7,8 +7,11 @@ Keeping this module free of Dash Mantine/Bootstrap component instances avoids th
 """
 import pandas as pd
 import plotly.graph_objects as go
+from dataclasses import dataclass
+from functools import lru_cache
 
 import pages.data.retrieve_data as retrieve_data
+from pages.data.database_versions import database_scope
 from pages.data.group_colors import tag_group_colors
 from pages.data.lexicalFunctions import (
     normalize_lexical_tree_selection,
@@ -27,13 +30,29 @@ from pages.data.lexicalFunctions import (
 from dash import callback, Output, Input, State
 from dash.exceptions import PreventUpdate
 
-# Data needed by the background computation, kept separate from lexical_sets.py's UI globals.
-# lexical_sets.py imports these back so other call sites keep working.
-Informants = retrieve_data.getInformantData(include_ai=False)
-LexicalRaw = retrieve_data.getLexicalData(imputed=False)
-LexicalItemsCols = retrieve_data.getLexicalItemsCols()
-LexicalMeta = retrieve_data.getLexicalMeta()
-LexicalItemMetaMap = LexicalMeta.set_index('column').to_dict('index')
+@dataclass(frozen=True)
+class LexicalSnapshot:
+    informants: pd.DataFrame
+    raw: pd.DataFrame
+    items: list[str]
+    meta: pd.DataFrame
+    item_meta: dict
+
+
+@lru_cache(maxsize=8)
+def _lexical_snapshot(identity):
+    meta = retrieve_data.getLexicalMeta()
+    return LexicalSnapshot(
+        informants=retrieve_data.getInformantData(include_ai=False),
+        raw=retrieve_data.getLexicalData(imputed=False),
+        items=retrieve_data.getLexicalItemsCols(),
+        meta=meta,
+        item_meta=meta.set_index('column').to_dict('index'),
+    )
+
+
+def lexical_snapshot():
+    return _lexical_snapshot(retrieve_data.current_database().identity)
 
 
 @callback(
@@ -49,7 +68,8 @@ LexicalItemMetaMap = LexicalMeta.set_index('column').to_dict('index')
      State('lexical-facet-cols', 'value'),
      State('lexical-heatmap-color-by-trend-switch', 'checked'),
      State('lexical-heatmap-sort-items', 'value'),
-     State('lexical-informants-store', 'data')],
+     State('lexical-informants-store', 'data'),
+     State('database-version', 'data')],
     prevent_initial_call=True,
     background=True,
     running=[(Output('lexical_running', 'data'), True, False)],
@@ -57,7 +77,19 @@ LexicalItemMetaMap = LexicalMeta.set_index('column').to_dict('index')
 def compute_lexical_plot_background(trigger_data, selected_participants, selected_items, plot_type,
                                       series_by, time_axis_mode, exclude_small_cohorts,
                                       sort_by, facet_cols, color_by_trend,
-                                      sort_items, informants_data):
+                                      sort_items, informants_data, database_version):
+    with database_scope(database_version["key"], retrieve_data.Conf.sqliteFile, identity=database_version["identity"]):
+        return _compute_lexical_plot_background(
+            trigger_data, selected_participants, selected_items, plot_type,
+            series_by, time_axis_mode, exclude_small_cohorts, sort_by, facet_cols,
+            color_by_trend, sort_items, informants_data,
+        )
+
+
+def _compute_lexical_plot_background(trigger_data, selected_participants, selected_items, plot_type,
+                                     series_by, time_axis_mode, exclude_small_cohorts,
+                                     sort_by, facet_cols, color_by_trend,
+                                     sort_items, informants_data):
     """Compute the (potentially slow) lexical plot in a background process.
     
     Supports three plot types:
@@ -68,6 +100,11 @@ def compute_lexical_plot_background(trigger_data, selected_participants, selecte
     if trigger_data is None:
         raise PreventUpdate
 
+    snapshot = lexical_snapshot()
+    Informants = snapshot.informants
+    LexicalRaw = snapshot.raw
+    LexicalItemsCols = snapshot.items
+    LexicalItemMetaMap = snapshot.item_meta
     current_informants = pd.DataFrame(informants_data) if informants_data else Informants
     participants, items = normalize_lexical_tree_selection(
         selected_participants, selected_items, current_informants, LexicalItemsCols

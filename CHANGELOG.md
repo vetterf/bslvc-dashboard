@@ -2,6 +2,12 @@
 
 All notable changes to the BSLVC Dashboard will be documented in this file.
 
+## [0.3.2]
+
+### Added
+- **Database version selector**: Switch between installed BSLVC releases from the sidebar. The choice is kept per browser tab, and switching clears selections and plots. Data Overview, Grammar Sets, Lexical Sets, and downloads use the selected snapshot.
+- **Database archives**: Docker images and desktop builds include BSLVC v.1.0, v.1.2, and v.1.3 alongside the latest database. Local installations can opt in by placing the archive files next to the latest file.
+
 ## [0.3.1]
 
 ### Added

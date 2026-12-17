@@ -40,6 +40,7 @@ layout = dmc.Container([
             dmc.List([
                 dmc.ListItem("General: your light/dark theme choice, whether the sidebar is collapsed, "
                               "and an internal flag used only when an admin-triggered cache reset is requested via URL."),
+                dmc.ListItem("The database version selected in this tab and the snapshot identifier used to invalidate old plots."),
                 dmc.ListItem("Grammar module: the most recently rendered Item/UMAP plot (so it can be redisplayed "
                               "without re-rendering after navigating away), and the list of currently selected "
                               "participant codes used for the Sociodemographic Details tab."),

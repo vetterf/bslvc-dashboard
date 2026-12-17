@@ -20,7 +20,7 @@ if not os.path.exists(os.environ['MPLCONFIGDIR']):
 import os
 import dash
 
-from dash import Dash,_dash_renderer, html, dcc, Input, Output, State, page_container, callback, get_relative_path,DiskcacheManager, CeleryManager, ctx
+from dash import Dash,_dash_renderer, html, dcc, Input, Output, State, page_container, callback, get_relative_path,DiskcacheManager, CeleryManager, ctx, ClientsideFunction
 from dataclasses import dataclass
 
 import io
@@ -39,16 +39,18 @@ from dash.exceptions import PreventUpdate
 from uuid import uuid4
 import diskcache
 import pickle
-from flask import request
+import json
+from flask import abort, g, request
 from version import __version__
+from pages.data.database_versions import database_scope, discover_database_versions
 
 ############################################################################################################
 
 dash._dash_renderer._set_react_version("19.2.4")
 launch_uid = uuid4()
 
-# Get database version
-DB_VERSION = rd.get_database_version()
+DATABASE_VERSIONS = discover_database_versions(rd.Conf.sqliteFile)
+DATABASE_IDENTITIES = {version.key: version.identity for version in DATABASE_VERSIONS}
 
 def get_icon(icon):
     return DashIconify(icon=icon, height=16)
@@ -74,7 +76,7 @@ def clear_all_caches(source="manual", clear_umap_presets=True):
 
     # Try to clear plot cache if available
     try:
-        from pages.grammar import plot_cache
+        from pages.data.umap_background import plot_cache
         plot_cache.clear()
         print(f"Plot cache cleared via {source}")
     except ImportError:
@@ -123,7 +125,13 @@ app = Dash(
     external_stylesheets=dmc.styles.ALL, 
     use_pages=True,
     suppress_callback_exceptions=True,
-    background_callback_manager=background_callback_manager,    assets_folder=os.environ.get('ASSETS_FOLDER', 'assets'),    assets_ignore='.*\\.db$|.*\\.sqlite$|.*\\.sqlite3$|data/.*'  # Ignore database files and data directory
+    background_callback_manager=background_callback_manager,
+    assets_folder=os.environ.get('ASSETS_FOLDER', 'assets'),
+    assets_ignore='.*\\.db$|.*\\.sqlite$|.*\\.sqlite3$|data/.*',
+    hooks={
+        "layout_pre": f"() => window.bslvcDatabase.initialize({json.dumps(DATABASE_IDENTITIES)})",
+        "request_pre": "payload => window.bslvcDatabase.scopeRequest(payload)",
+    },
 )
 app.title = 'BSLVC Dashboard'
 server = app.server
@@ -143,8 +151,6 @@ def check_cache_invalidation():
 @server.before_request
 def block_database_access():
     """Prevent direct access to database files via HTTP requests"""
-    from flask import abort
-    
     # Get the requested path
     path = request.path
     
@@ -155,6 +161,32 @@ def block_database_access():
     # Block access to data directory
     if '/assets/data/' in path:
         abort(404)
+
+
+@server.before_request
+def select_database_for_dash_request():
+    if request.method != "POST" or not request.path.endswith("/_dash-update-component"):
+        return
+
+    payload = request.get_json()
+    if not isinstance(payload, dict):
+        abort(400, description="Malformed callback payload.")
+
+    version_key = payload.get("database_version", "latest")
+    if not isinstance(version_key, str) or version_key not in DATABASE_IDENTITIES:
+        abort(400, description="Unknown database version.")
+    if "database_identity" in payload and payload["database_identity"] != DATABASE_IDENTITIES[version_key]:
+        abort(409, description="The database snapshot changed. Reload the dashboard.")
+    scope = database_scope(version_key, rd.Conf.sqliteFile)
+    scope.__enter__()
+    g.database_scope = scope
+
+
+@server.teardown_request
+def reset_database_after_dash_request(error=None):
+    scope = g.pop("database_scope", None)
+    if scope is not None:
+        scope.__exit__(None, None, None)
 
 def create_main_link(icon, label, href):
     return dmc.Anchor(
@@ -181,6 +213,15 @@ def create_main_link(icon, label, href):
 navbar = dmc.AppShellNavbar(
             id="navbar",
             children=[
+            dmc.Select(
+                id="database-version-select",
+                label="Database version",
+                data=[{"label": version.label, "value": version.key} for version in DATABASE_VERSIONS],
+                allowDeselect=False,
+                size="xs",
+                description="Switching clears selections and plots.",
+                mb="md",
+            ),
             dmc.NavLink(
                 label="Home",
                 href="/",
@@ -368,7 +409,9 @@ app_shell = dmc.AppShell(
                             href="/privacy",
                             c="blue"
                         ),
-                        f" | v{__version__} (DB: {DB_VERSION})"
+                        f" | v{__version__} (DB: ",
+                        html.Span(DATABASE_VERSIONS[0].version, id="active-database-version"),
+                        ")",
                     ], size="xs", c="dimmed"),
                 ],
                 justify="center",
@@ -459,6 +502,14 @@ app.layout = dmc.MantineProvider(
              },
          },
      },
+)
+
+app.clientside_callback(
+    ClientsideFunction(namespace="databaseVersion", function_name="select"),
+    Output("database-version-select", "value"),
+    Output("active-database-version", "children"),
+    Input("database-version-select", "value"),
+    State("database-version-select", "data"),
 )
 
 @callback(
