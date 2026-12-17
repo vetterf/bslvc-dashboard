@@ -69,6 +69,7 @@ clientside_callback(
     Input("umap-color-dropdown", "value"),
     Input("UMAPfig", "figure"),
     Input("group-color-palette", "data"),
+    Input("umap-size-by-purity", "checked"),
     State("informants-store", "data"),
     prevent_initial_call=True,
 )

@@ -45,6 +45,9 @@
                 replaceColor(copy.line, "color", color && original.line != null ? color : original.line);
                 if (!Object.keys(copy.line).length) delete copy.line;
             }
+            if (trace.textfont && trace.textfont.color && original.line != null) {
+                copy.textfont = {...trace.textfont, color: color || original.line};
+            }
             if (trace.error_x && trace.error_x.color) {
                 copy.error_x = {...trace.error_x, color: color || original.marker};
             }
@@ -98,9 +101,11 @@
         return normalizeGroup("gender", Array.isArray(row) && row[4] != null ? row[4] : info && info.Gender);
     }
 
-    function recolorUmap(mode, fig, palette, informants) {
+    function recolorUmap(mode, fig, palette, sizeByPurity, informants) {
         if (!fig || !fig.data || !informants) return noUpdate();
         const byId = Object.fromEntries(informants.map(row => [String(row.InformantID), row]));
+        const field = mode === "Variety type" ? "Variety_Type" : "MainVariety";
+        const purity = fig.layout?.meta?.neighbourhood_purity?.[field];
         let changed = false;
         const data = fig.data.map(trace => {
             if (trace.meta && trace.meta.kde_contour) {
@@ -140,7 +145,16 @@
                 const type = varietyType(info, variety);
                 return paletteColor(palette, "vtype", type) || vtypeDefaults[type] || "#cccccc";
             });
-            const copy = {...trace, marker: {...trace.marker, color: colors}, meta};
+            const marker = {...trace.marker, color: colors};
+            if (sizeByPurity && purity) {
+                const base = meta.purity_base_size ?? marker.size;
+                meta.purity_base_size = base;
+                marker.size = trace.ids.map(id => base * (1 + (purity.participants[id]?.[1] ?? 0)));
+            } else if (meta.purity_base_size != null) {
+                marker.size = meta.purity_base_size;
+                delete meta.purity_base_size;
+            }
+            const copy = {...trace, marker, meta};
             if (!equal(copy, trace)) changed = true;
             return copy;
         });
@@ -160,7 +174,7 @@
                 value: paletteColor(palette, kind, group) || defaultColor,
                 format: "hex",
                 size: "xs",
-                disallowInput: true,
+                disallowInput: false,
                 swatches: [],
             },
         }));

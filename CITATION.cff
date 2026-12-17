@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: BSLVC Dashboard
-version: 0.3.0
+version: 0.3.1
 license: "MIT"
 type: software
 abstract: "Interactive data visualization dashboard for the Bamberg Survey of Language Variation and Change."

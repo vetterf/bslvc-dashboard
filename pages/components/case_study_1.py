@@ -154,26 +154,20 @@ The visualization serves to provide an intuitive overview of the structure in th
             dcc.Markdown("""
 An intuitive follow-up question is: **Which features are most discriminative between groups in the plot?**
 
-To answer this, we'll use the **"Compare Groups"** functionality, which trains a Random Forest classifier on the selected data and extracts feature importance rankings.
+Use **Compare Selected Groups** to rank items by the Kruskal-Wallis ε² effect size.
 
 **How to compare specific varieties:**
 
 1. Click on varieties in the plot legend to toggle visibility
 2. Keep only **England** and **Scotland** visible (hide all other varieties)
-3. Click the **"Compare Groups"** button
+3. Click **Compare Selected Groups**
             """, className="markdown-content"),
             dmc.Image(h="auto", w=600, fit="contain", src="/assets/case_studies/screenshots/c1_umap_eng_sc.svg"),
             dcc.Markdown("""
 
-Only the visible groups will be included in the comparison. The Random Forest model will identify which grammatical features best distinguish between English and Scottish participants.
+Only the visible groups are included. Items with the largest differences in rating ranks between English and Scottish participants appear first. The green line shows the effect size for each item.
 
 💡 *Advanced Tip: You can also use the lasso selection tool to define custom groups. See the full documentation for examples.*
-            """, className="markdown-content"),
-            dmc.Image(h="auto", w=600, fit="contain", src="/assets/case_studies/screenshots/c1_group_comparison.svg"),
-            dcc.Markdown("""
-
-The newly generated plot displays the grammatical features that, according to the Random Forest model, have the highest discriminative power for distinguishing English from Scottish participants. The green line indicates the importance ratings for each feature.
-
 💡 *Navigation Tip: Although only the first 10-15 items are visible by default, you can use the pan tool (hand icon in the toolbar) or scroll horizontally to explore all included features.*
             """, className="markdown-content"),
             

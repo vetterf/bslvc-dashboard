@@ -2,6 +2,25 @@
 
 All notable changes to the BSLVC Dashboard will be documented in this file.
 
+## [0.3.1]
+
+### Added
+- **Selection trees**: Group labels show selected and total counts, updated via client-side callbacks.
+- **Participant selection**: Balance the current selection by variety without adding unselected participants.
+- **Neighbourhood purity in 'Participant Similarity' mode**: Neighbourhood purity describes how often neighbours in the original imputed rating space share a variety or variety type. Includes group-specific chance levels, neighbour composition, optional point sizing and coordinate exports.
+- **Mean (written-spoken comparison)**: Plot twin means together without confidence intervals. Dashed lines indicate lower spoken means and solid lines indicate higher spoken means.
+- **Twin difference sorting**: Sort the written-spoken comparison by equally weighted group differences, using twins even when they are not selected.
+
+### Changed
+- **Item ratings**: The default mean and confidence-interval plot now uses vertically dodged groups on shared item labels to reduce overplotting.
+- **Group Comparison**: Uses Kruskal-Wallis ε² as the sole item-ordering method. Removed Random Forest controls and classifier diagnostics; the ranked table remains downloadable as CSV.
+- **Group colors**: User can now manually specify HEX codes.
+
+### Fixed
+- **Paste settings**: Participant selections are retained when restoring settings without changing participant-source switches.
+- **Perceptual Scale**: "Many" now maps to 83% not, 81%.
+- **Copy & paste settings**: Now includes colors and recently added controls.
+
 ## [0.3.0] - 2026-11-11
 
 ### Changed

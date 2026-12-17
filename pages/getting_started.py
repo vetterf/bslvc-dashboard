@@ -324,9 +324,7 @@ If this switch is activated, the dashboard will calculate the difference between
             dcc.Markdown("""
 **Use imputed data**
 
-As the dataset contains missing values, we applied a random forest-based imputation method to estimate missing ratings. This allows us to include all features in the analysis without losing data due to incomplete responses.
-The dimensionality reduction always uses imputed data, because UMAP cannot handle missing data. In group comparison, Random Forest also always uses imputed data, while Kruskal-Wallis follows this switch and drops missing responses item-wise before each test. For item plots and exports, this switch controls whether imputed or raw data are used.
-We recommend you leave this switch disabled unless you have a specific reason to include imputed data in your analysis.
+Imputation estimates missing ratings. UMAP always uses imputed data. Group comparison follows this switch and drops missing responses item-wise before each Kruskal-Wallis test. The switch also controls which data are used for item plots and supported exports.
  
             """, className="markdown-content"),
         ], p="md", withBorder=True, radius="md")
@@ -354,14 +352,15 @@ In this mode, you can mainly control the UMAP hyperparameters and how the data p
 **Analysis Mode "Item Ratings":**
 In this mode, you can control the plot type, how the data should be grouped, and how the data should be sorted in the plot.
 - Plot mode: 
-    - "Mean (95% CI)": Plot mean values of features with confidence intervals
-    - "Mean (95% CI - split varieties)": Plot mean values of features with confidence intervals. Each variety is represented separately on the y-axis. This helps to avoid the overplotting.
+    - "Mean (95% CI)": Plot group means and confidence intervals offset vertically around each item label to reduce overplotting.
+    - "Mean (95% CI - split varieties)": Plot group means and confidence intervals on separate item-group rows.
+    - "Mean (written-spoken comparison)": Show written (w) and spoken (s) means on one row. A dashed line indicates a lower spoken mean; a solid line indicates a higher spoken mean. Single selected items are shown alone. Confidence intervals are not shown; item differences must be disabled.
     - "Diverging stacked bars": Show the distribution of ratings for each feature. The white circle marks the 50th percentile of responses; hover over it to see the numerical median.
     - "Informant mean of selected features (boxplot)": Calculates a mean rating across all selected features for each participant and displays the distribution of these means in a boxplot.
     - "Correlation matrix": Displays a correlation matrix showing the pairwise correlations between the selected features.
     - "Missing values heatmap": Displays a heatmap indicating the presence of missing values across the selected features.
 - Group by: Variety, Variety Type, Gender
-- Sort by: Mean, Standard Deviation, Alphabetical
+- Sort by: Mean, Standard Deviation, IQR, Kruskal-Wallis group effect, or Alphabetical. In the written-spoken comparison, sort by spoken-minus-written difference using equally weighted group means, including an unselected twin when available.
 
             """, className="markdown-content")
         ], p="md", withBorder=True, radius="md")

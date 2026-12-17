@@ -8,9 +8,7 @@ import pages.data.retrieve_data as retrieve_data
 import umap
 import pickle
 from dash.exceptions import PreventUpdate
-from sklearn.ensemble import RandomForestClassifier
 
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score, ConfusionMatrixDisplay
 from sklearn.model_selection import RandomizedSearchCV, train_test_split
 from scipy.stats import randint
 import polars as pl
@@ -22,10 +20,11 @@ import plotly.figure_factory as ff
 import os
 import sys
 import hashlib
+import logging
 # Add these imports for Leiden clustering
 import igraph as ig
 import leidenalg as la
-from sklearn.neighbors import kneighbors_graph
+from sklearn.neighbors import NearestNeighbors, kneighbors_graph
 from sklearn.metrics import adjusted_rand_score
 import seaborn as sns
 
@@ -102,9 +101,9 @@ def apply_normalization(df, mode):
 
 # Non-linear mapping from 0-5 Likert scale to perceptual percentage values.
 # Source: user-defined perceptual equivalence scale.
-PERCEPTUAL_SCALE = {0: 0, 1: 11, 2: 27, 3: 67, 4: 81, 5: 100}
-PERCEPTUAL_SCALE_TICKS = [0, 11, 27, 67, 81, 100]
-PERCEPTUAL_SCALE_LABELS = ["No-one (0%)", "Few (11%)", "Some (27%)", "Many (67%)", "Most (81%)", "Everyone (100%)"]
+PERCEPTUAL_SCALE = {0: 0, 1: 11, 2: 27, 3: 67, 4: 83, 5: 100}
+PERCEPTUAL_SCALE_TICKS = [0, 11, 27, 67, 83, 100]
+PERCEPTUAL_SCALE_LABELS = ["No-one (0%)", "Few (11%)", "Some (27%)", "Many (67%)", "Most (83%)", "Everyone (100%)"]
 PERCEPTUAL_SCALE_RANGE = [-2, 105]
 
 
@@ -204,7 +203,7 @@ def find_non_zero_positions_values_and_ids(symbols, ids):
 
 
 def getGroupingsFromFigure(figure):
-    # function is used to get the groupings in the scatter plot to the auxiliary plots / random forests
+    # Extract scatter-plot groups for auxiliary plots and group comparison.
     marked_points = []
     
     # Handle None or empty figure
@@ -250,7 +249,7 @@ def getGroupingsFromFigure(figure):
     return {"dataframe": df.to_dict("records")}
 """
 def getGroupingsFromFigure(figure):
-    # function is used to get the groupings in the scatter plot to the auxiliary plots / random forests
+    # Extract scatter-plot groups for auxiliary plots and group comparison.
     marked_points = []
     
     # Handle None or empty figure
@@ -387,7 +386,60 @@ def compute_umap_quality_metrics(X, embedding, k=10):
         'k': k,
     }
 
-UMAP_FIGURE_VERSION = 4
+def compute_neighbourhood_purity(X, labels, k, metric):
+    """Describe label agreement among the k nearest *other* labelled participants.
+
+    per_participant contains (label, purity) pairs in input order; an undefined
+    score is None. Both composition axes follow the group order in summary.
+    """
+    X = np.asarray(X)
+    labels = pd.Series(labels, dtype='string').str.strip().replace('', pd.NA)
+    if X.ndim != 2 or len(X) != len(labels):
+        raise ValueError("Expected one label per row of the participant-by-item matrix")
+    if not isinstance(k, (int, np.integer)) or k < 1:
+        raise ValueError("k must be a positive integer")
+
+    codes, groups = pd.factorize(labels, sort=True)
+    valid = codes >= 0
+    codes = codes[valid]
+    n = len(codes)
+    k = max(0, min(int(k), n - 1))
+    scores = np.full(len(labels), None, dtype=object)
+    result = {'k': k, 'mean': None, 'summary': [], 'composition': []}
+    if k:
+        profiles = X[valid]
+        # With no query argument sklearn excludes self, including for duplicate profiles.
+        neighbours = NearestNeighbors(n_neighbors=k, metric=metric).fit(profiles).kneighbors(return_distance=False)
+        if metric == 'cosine':
+            # UMAP defines distance between two all-zero profiles as 0; sklearn uses 1.
+            nonzero_mask = profiles.any(axis=1)
+            zero = np.flatnonzero(~nonzero_mask)
+            if len(zero) > 1:
+                nonzero = np.flatnonzero(nonzero_mask)
+                for i in zero:
+                    neighbours[i] = np.concatenate((zero[zero != i], nonzero))[:k]
+
+        neighbour_groups = codes[neighbours]
+        purity = (codes[:, None] == neighbour_groups).mean(axis=1)
+        scores[valid] = purity
+        sizes = np.bincount(codes)
+        g = len(groups)
+        counts = np.bincount((codes[:, None] * g + neighbour_groups).ravel(), minlength=g * g)
+        composition = counts.reshape(g, g) / (sizes[:, None] * k)
+        result['mean'] = float(purity.mean())
+        result['composition'] = composition.tolist()
+        for group, size, observed in zip(groups, sizes.tolist(), composition.diagonal().tolist()):
+            chance = (size - 1) / (n - 1)
+            result['summary'].append({
+                'group': group, 'n': size, 'mean': observed, 'chance': chance,
+                'difference': observed - chance, 'unreliable': size <= k,
+            })
+
+    result['per_participant'] = list(zip(labels.to_numpy(dtype=object, na_value=None), scores.tolist()))
+    return result
+
+
+UMAP_FIGURE_VERSION = 5
 UMAP_HOVER_COLUMNS = [
     'InformantID', 'MainVariety', 'MainVariety_Original', 'Age', 'Gender',
     'RatioMainVariety', 'YearsLivedInMainVariety', 'CountryCollection', 'Year',
@@ -464,47 +516,33 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
 
 
     # Determine which informants to use for UMAP calculation
-    if selected_informants and len(selected_informants) > 0:
-        # Use only selected informants for UMAP calculation
-        umap_informants = selected_informants
-        data = data.loc[data['InformantID'].isin(selected_informants)].reset_index()
-    else:
-        # If no specific selection, use all informants from the dataset
-        umap_informants = informants
-        data = data.loc[data['InformantID'].isin(informants)].reset_index()
+    umap_informants = selected_informants or informants
+    data = data.loc[data['InformantID'].isin(umap_informants)].reset_index()
+    if items:
+        dataCols = [item for item in dataCols if item in items]
 
     # Try to load prerendered UMAP plot if available
     preset_dir = os.path.join(os.path.dirname(__file__), "umap_presets")
     def _hash_list(lst):
         return hashlib.md5(str(sorted(lst)).encode()).hexdigest() if lst else "all"
-    umap_informants_hash = _hash_list(umap_informants) # Cache based on actual informants used for UMAP
-    items_hash = _hash_list(items)
+    umap_informants_hash = _hash_list(data['InformantID'].tolist())
+    items_hash = _hash_list(list(dataCols))
     # --- include distance_metric and regional_mapping in the hash/filename ---
     regional_suffix = "_regional" if regional_mapping else ""
     dim_suffix = "_4d" if umap_4d else ("_3d" if umap_3d else "")
     # Include a style version so cached figures stay in sync with marker/contour styling updates.
-    style_suffix = f"_stylev{UMAP_FIGURE_VERSION}"
+    mode_suffix = ("_pairs" if pairs else "") + (f"_leiden{leiden_resolution}" if leiden else "")
+    style_suffix = f"{mode_suffix}_stylev{UMAP_FIGURE_VERSION}"
     preset_filename = f"umap_{umap_informants_hash}_{items_hash}_{n_neighbours}_{min_dist}_{distance_metric}_{standardize}_{densemap}_{dens_lambda if densemap else 'nd'}{regional_suffix}{dim_suffix}{style_suffix}.pkl"
     preset_path = os.path.join(preset_dir, preset_filename)
     if os.path.exists(preset_path) and not force_rerender:
         try:
             with open(preset_path, "rb") as f:
-                fig = pickle.load(f)
-                # Since the cache is now based on the actual informants used, 
-                # we can directly return the figure with full opacity
-                for trace in fig['data']:
-                    marker = trace['marker']
-                    if isinstance(marker['opacity'], list):
-                        marker['opacity'] = [0.8] * len(marker['opacity'])
-                    else:
-                        marker['opacity'] = 0.8
-                    trace['marker'] = marker
-            return fig, {}
-        except Exception:
-            pass  # If loading fails, fall back to normal rendering
+                fig, quality_metrics = pickle.load(f)
+            return fig, quality_metrics
+        except (OSError, EOFError, pickle.UnpicklingError, ValueError) as exc:
+            logging.getLogger(__name__).warning("Cannot read UMAP preset %s; recomputing: %s", preset_path, exc)
     
-    if len(items)>0:
-        dataCols = [item for item in dataCols if item in items]
     filtered_data = data.loc[:,dataCols]
 
     filtered_data = apply_normalization(filtered_data, standardize)
@@ -535,6 +573,26 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
     except Exception:
         quality_metrics = {}
 
+    variety_types = data.get('Variety_Type', pd.Series(index=data.index, dtype='string'))
+    variety_types = variety_types.astype('string').str.strip().str.removeprefix('AI-')
+    varieties = data['MainVariety'].astype('string').str.strip()
+    # The display pools unclear responses and genuine small varieties into "Other".
+    original = data['MainVariety_Original'].astype('string').str.strip().fillna('')
+    unlabelled = varieties.eq('UNCLEAR') | (varieties.eq('Other') & original.isin(['', 'UNCLEAR']))
+    purity_labels = {
+        'MainVariety': varieties.mask(unlabelled),
+        'Variety_Type': variety_types.where(variety_types.isin(['ENL', 'ESL', 'EFL'])),
+    }
+    purity_points = {}
+    quality_metrics['neighbourhood_purity'] = {}
+    for field, labels in purity_labels.items():
+        purity = compute_neighbourhood_purity(filtered_data, labels, n_neighbours, distance_metric)
+        purity_points[field] = {
+            'k': purity['k'],
+            'participants': dict(zip(data['InformantID'].astype(str), purity.pop('per_participant'))),
+        }
+        quality_metrics['neighbourhood_purity'][field] = purity
+
     # to dataframe for plotting
     if umap_4d:
         embedding = pd.DataFrame(embedding_array, columns=['x', 'y', 'z', 'w'])
@@ -545,7 +603,7 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
 
 
     embedding['CountryCollection'] = data['CountryCollection']
-    embedding['MainVariety'] = data['MainVariety']
+    embedding['MainVariety'] = data['MainVariety'].fillna('Not available')
     embedding['MainVariety_Original'] = data['MainVariety_Original']
     embedding['InformantID'] = data['InformantID']
     embedding['Year'] = data['Year']
@@ -825,7 +883,7 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
                     if isinstance(opacity, (int, float)) and ids is not None:
                         marker.opacity = [opacity] * len(ids)
 
-    fig.update_layout(template="simple_white")
+    fig.update_layout(template="simple_white", meta={'neighbourhood_purity': purity_points})
     if umap_3d:
         fig.update_layout(
             scene=dict(
@@ -851,13 +909,13 @@ def getUMAPplot(grammarData, GrammarItemsCols, leiden=False, distance_metric='co
         )
 
 
-        # Save the newly rendered figure as a preset for future use
+    # Save the pristine plot and its diagnostics together.
     try:
         os.makedirs(preset_dir, exist_ok=True)
         with open(preset_path, "wb") as f:
-            pickle.dump(fig, f)
-    except Exception:
-        pass  # Ignore errors in saving
+            pickle.dump((fig, quality_metrics), f)
+    except (OSError, pickle.PicklingError) as exc:
+        logging.getLogger(__name__).warning("Cannot write UMAP preset %s: %s", preset_path, exc)
 
     return fig, quality_metrics
 
@@ -918,61 +976,6 @@ def computeDistanceMatrix(grammarData, GrammarItemsCols, distance_metric='cosine
     
     return distance_df
 
-def trainRF(GrammarItemsCols,data,datacols,groupcol="MainVariety",pairs=False,use_zscores=False):
-    if datacols is None:
-        datacols = GrammarItemsCols
-        #datacols=retrieve_data.getGrammarItemsCols()
-    else:
-        datacols = retrieve_data.inner_join_list(datacols,GrammarItemsCols)
-    if not isinstance(groupcol,str):
-        data = pd.merge(data,groupcol, left_on="InformantID",right_on="ids")
-        groupcol = "group"
-    else:
-        data['group']=data['MainVariety']
-    
-    # convert all non-numeric values in datacols to missing values
-    data[datacols] = data[datacols].apply(pd.to_numeric, errors='coerce')
-    
-    # Apply Z-score standardization row-wise if requested
-    if use_zscores:
-        
-        # Standardize (Z-score) each participant's data row-wise
-        data[datacols] = data[datacols].apply(pd.to_numeric, errors='coerce')
-        # Compute row-wise mean and std
-        row_means = data[datacols].mean(axis=1)
-        row_stds = data[datacols].std(axis=1).replace(0, 1).fillna(1)
-        # Standardize row-wise (Z-score)
-        data[datacols] = data[datacols].sub(row_means, axis=0)
-        data[datacols] = data[datacols].div(row_stds, axis=0)
-
-        
-    
-    y = data[groupcol]
-    X = data[datacols]
-
-    # Guard against NaN: scikit-learn's RandomForestClassifier cannot handle missing values.
-    # Drop any rows that still contain NaN in the feature columns.
-    valid_mask = X.notna().all(axis=1)
-    if not valid_mask.all():
-        n_dropped = (~valid_mask).sum()
-        print(f"[trainRF] Dropped {n_dropped} row(s) with missing values before fitting.")
-        X = X.loc[valid_mask]
-        y = y.loc[valid_mask]
-        data = data.loc[valid_mask]
-
-    rf = RandomForestClassifier(n_estimators=500, class_weight='balanced_subsample', oob_score=True) # use balanced class weights to account for class imbalance (e.g. more informants from one country than another)
-    rf.fit(X, y)
-    feature_importances = pd.DataFrame({'importance':rf.feature_importances_, 'item':X.columns}).sort_values(by='importance',ascending=False)
-    if not pairs:
-        spokenitems = pd.DataFrame({'item':retrieve_data.getGrammarItemsCols("spoken"),'mode':'spoken'})
-        writtenitems =  pd.DataFrame({'item':retrieve_data.getGrammarItemsCols("written"),'mode':'written'})
-        items = pd.concat([spokenitems, writtenitems], ignore_index=True)
-        feature_importances = feature_importances.merge(items,on="item")
-    else:
-        feature_importances['mode'] = 'difference'
-    return rf, feature_importances
-
-
 def computeKruskalWallisOrdering(items, data, datacols, groupcol, pairs=False):
     """
     Order grammar items by Kruskal-Wallis ε² effect size across groups.
@@ -986,9 +989,6 @@ def computeKruskalWallisOrdering(items, data, datacols, groupcol, pairs=False):
     represents the proportion of rank variance explained by group membership.
     It is rank-based (no metric assumption) and unaffected by correlations
     between items, making it well-suited for ordering ordinal survey data.
-
-    The returned DataFrame has the same columns as trainRF's feature_importances
-    so downstream code is compatible with both methods.
 
     Args:
         items (list): Item column names (used only for mode lookup).
@@ -1042,7 +1042,8 @@ def computeKruskalWallisOrdering(items, data, datacols, groupcol, pairs=False):
     return feature_importances
 
 
-def getRFplot(data, importanceRatings, value_range=[0,5],pairs=False, split_by_variety=False, importance_label="RF importance", group_colors=None):
+def getRFplot(data, importanceRatings, value_range=[0,5],pairs=False, split_by_variety=False, group_colors=None):
+    importance_label = "Kruskal-Wallis ε²"
     if not pairs:
         Rating_map = {'0':'No-one','1':'Few','2':'Some','3':'Many','4':'Most','5':'Everyone'}
     else:
@@ -2036,6 +2037,144 @@ def get_balanced_informants(informants, groupby):
     
     return balanced_informants
 
+def create_dodged_item_plot(df, meandf, groupby, variety_color_map, pairs, use_perceptual_scale, twins=False):
+    """Plot item means at deterministic group offsets, optionally joining twins."""
+    from pages.data.group_colors import VTYPE_DEFAULTS
+
+    df = df.dropna(subset=['mean'])
+    if df.empty:
+        return getEmptyPlot("No ratings are available for the selected items and groups.")
+
+    ordered_items = meandf['item'].tolist()
+    metadata = df.drop_duplicates('item').set_index('item')
+    positions, labels = {}, []
+    for item in ordered_items:
+        if item not in metadata.index or item in positions:
+            continue
+        row = metadata.loc[item]
+        twin = row.get('also_in_item')
+        if twins and pd.notna(twin) and twin in metadata.index and twin not in positions and twin != item:
+            twin_row = metadata.loc[twin]
+            if str(row.get('section', '')).lower() == 'spoken':
+                spoken, written = item, twin
+            else:
+                spoken, written = twin, item
+            label = f"{spoken} - {written}"
+            positions[twin] = len(labels)
+        else:
+            label = str(item)
+            if not twins and not pairs:
+                section = str(row.get('section', ''))
+                if pd.notna(twin) and twin:
+                    codes = f"{item}-{twin}" if section.lower() == 'spoken' else f"{twin}-{item}"
+                    label = f"{codes}: {section.capitalize()}"
+                else:
+                    label = f"{item}: {section.capitalize()}"
+        positions[item] = len(labels)
+        labels.append(label)
+
+    groups = sort_groups_for_plot(df['group'].unique(), groupby)
+    offsets = np.linspace(-0.3, 0.3, len(groups)) if len(groups) > 1 else [0]
+    fig = go.Figure()
+    for index, (group, offset) in enumerate(zip(groups, offsets)):
+        subset = df[df['group'] == group]
+        color = (variety_color_map or {}).get(group)
+        if not color and groupby in ('vtype', 'vtype_balanced'):
+            color = VTYPE_DEFAULTS.get(str(group).removeprefix('AI-'))
+        color = color or px.colors.qualitative.Plotly[index % len(px.colors.qualitative.Plotly)]
+        if twins:
+            xs, ys, texts, customdata = [], [], [], []
+            text_positions = []
+            segments = {'solid': ([], []), 'dash': ([], [])}
+            grouped_rows = {position: rows for position, rows in subset.groupby(
+                subset['item'].map(positions), observed=True
+            )}
+            for position in range(len(labels)):
+                if position not in grouped_rows:
+                    continue
+                rows = grouped_rows[position]
+                rows = rows.sort_values('section', ascending=False)
+                coincident = len(rows) == 2 and rows['mean'].iloc[0] == rows['mean'].iloc[1]
+                if len(rows) == 2 and not coincident:
+                    written, spoken = rows.iloc[0], rows.iloc[1]
+                    style = 'dash' if spoken['mean'] < written['mean'] else 'solid'
+                    segment_x, segment_y = segments[style]
+                    segment_x.extend([written['mean'], spoken['mean'], None])
+                    segment_y.extend([position + offset, position + offset, None])
+                for _, row in rows.iterrows():
+                    xs.append(row['mean'])
+                    ys.append(position + offset)
+                    texts.append('s' if str(row['section']).lower() == 'spoken' else 'w')
+                    text_positions.append(
+                        ('top center' if texts[-1] == 's' else 'bottom center') if coincident else 'middle center'
+                    )
+                    customdata.append([row['item'], row['group'], row['count'], row['section'], row.get('sentence', '')])
+                    xs.append(None)
+                    ys.append(None)
+                    texts.append(None)
+                    text_positions.append('middle center')
+                    customdata.append(None)
+            for style, (segment_x, segment_y) in segments.items():
+                if segment_x:
+                    fig.add_trace(go.Scatter(
+                        x=segment_x, y=segment_y, name=str(group), legendgroup=str(group),
+                        showlegend=False, mode='lines', hoverinfo='skip',
+                        line=dict(color=color, width=1.5, dash=style),
+                    ))
+            fig.add_trace(go.Scatter(
+                x=xs, y=ys, text=texts, customdata=customdata, name=str(group), legendgroup=str(group),
+                mode='lines+text', line=dict(color=color, width=1.5),
+                textfont=dict(color=color, size=14), textposition=text_positions,
+                hovertemplate=('Item: %{customdata[0]}<br>Group: %{customdata[1]}'
+                               '<br>Mode: %{customdata[3]}<br>Avg rating: %{x:.2f}'
+                               '<br>Number of participants: %{customdata[2]}'
+                               '<br>Sentence: %{customdata[4]}<extra></extra>'),
+            ))
+        else:
+            custom_columns = ['item', 'group', 'count', 'sentence']
+            hover = ['Item: %{customdata[0]}', 'Group: %{customdata[1]}',
+                     'Average: %{x:.2f}', 'Number of participants: %{customdata[2]}',
+                     'Sentence: %{customdata[3]}']
+            for column, name in [('variant_detail', 'Item name'), ('group_finegrained', 'Item group'),
+                                 ('feature_ewave', 'Ewave feature'), ('also_in_item', 'Twin item')]:
+                if column in subset.columns:
+                    hover.append(f'{name}: %{{customdata[{len(custom_columns)}]}}')
+                    custom_columns.append(column)
+            fig.add_trace(go.Scatter(
+                x=subset['mean'], y=[positions[item] + offset for item in subset['item']],
+                name=str(group), mode='markers', marker=dict(color=color),
+                error_x=dict(type='data', symmetric=False, array=subset['upper_ci'],
+                             arrayminus=subset['lower_ci']),
+                customdata=subset[custom_columns],
+                hovertemplate='<br>'.join(hover) + '<extra></extra>',
+            ))
+
+    if pairs:
+        ticks = list(range(-5, 6))
+        ticktext = ['Written', '-4', '-3', '-2', '-1', 'Neutral', '1', '2', '3', '4', 'Spoken']
+        x_range = [-5.5, 5.5]
+        title = 'Average difference in rating (spoken - written) + 95% CI'
+    elif use_perceptual_scale:
+        ticks, ticktext, x_range = PERCEPTUAL_SCALE_TICKS, PERCEPTUAL_SCALE_LABELS, PERCEPTUAL_SCALE_RANGE
+        title = 'Average rating (%)' + ('' if twins else ' + 95% CI')
+    else:
+        ticks = list(range(6))
+        ticktext = ['No-one', 'Few', 'Some', 'Many', 'Most', 'Everyone']
+        x_range = [-0.2, 5.2]
+        title = 'Average rating' + ('' if twins else ' + 95% CI')
+    fig.update_layout(
+        template='simple_white', height=max(400, len(labels) * max(30, 18 * len(groups))),
+        xaxis=dict(title=title, range=x_range, tickvals=ticks, ticktext=ticktext, fixedrange=True),
+        xaxis2=dict(range=x_range, tickvals=ticks, ticktext=ticktext, fixedrange=True,
+                    overlaying='x', side='top', showgrid=False),
+        yaxis=dict(title='Grammatical item', tickmode='array', tickvals=list(range(len(labels))),
+                   ticktext=labels),
+    )
+    if pairs:
+        fig.add_vline(x=0, line_width=1, line_dash='dash', line_color='gray', opacity=0.7)
+    return fig
+
+
 def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="variety",pairs=False,use_imputed=False,plot_mode="normal",split_by_variety=False,regional_mapping=False,include_ai=False,use_perceptual_scale=False):
     # groupby: group by column in the data, possible Values: "variety","vtype","vtype_balanced","gender"
     # sortby: column to sort by, . "mean", "sd","alpha"
@@ -2049,13 +2188,35 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
 
     # Apply balanced sampling if needed
     balanced_informants = get_balanced_informants(informants, groupby)
-    
+
+    if sortby == "twin_difference" and (plot_mode != "twin_means" or pairs):
+        return getEmptyPlot("Sorting by spoken-written difference requires the written-spoken comparison.")
+
+    sort_pairs = {}
+    data_items = list(items)
+    if sortby == "twin_difference":
+        sort_meta = retrieve_data.getGrammarMeta().set_index('question_code')
+        for item in items:
+            if item not in sort_meta.index:
+                continue
+            row = sort_meta.loc[item]
+            twin = row['also_in_item']
+            if pd.isna(twin) or not twin or twin not in sort_meta.index:
+                continue
+            if str(row['section']).lower() == 'spoken':
+                spoken, written = item, twin
+            else:
+                spoken, written = twin, item
+            sort_pairs[item] = (spoken, written)
+            if twin not in data_items:
+                data_items.append(twin)
+
     Rating_map={'0':'No-one','1':'Few','2':'Some','3':'Many','4':'Most','5':'Everyone'}
-    df = retrieve_data.getGrammarData(imputed=use_imputed, items=items, participants=balanced_informants,pairs=pairs,regional_mapping=regional_mapping,include_ai=include_ai)
+    df = retrieve_data.getGrammarData(imputed=use_imputed, items=data_items, participants=balanced_informants,pairs=pairs,regional_mapping=regional_mapping,include_ai=include_ai)
 
     # Convert ratings to perceptual scale if requested (only for raw 0-5 ratings, not item differences)
     if use_perceptual_scale and not pairs:
-        df = apply_perceptual_scale(df, items)
+        df = apply_perceptual_scale(df, data_items)
     #df = df.groupby('item').filter(lambda x: x['mean'].between(value_range[0], value_range[1]).all()).reset_index()
     
     if df.empty:
@@ -2082,6 +2243,18 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
     elif groupby == "gender":
         df['group'] = df['Gender']
         variety_color_map = None
+
+    if sortby == "twin_difference":
+        rating_columns = list(dict.fromkeys(code for pair in sort_pairs.values() for code in pair))
+        if rating_columns:
+            ratings = df[rating_columns].apply(pd.to_numeric, errors='coerce')
+            group_means = ratings.groupby(df['group']).mean()
+            differences = {
+                item: (group_means[spoken] - group_means[written]).mean()
+                for item, (spoken, written) in sort_pairs.items()
+            }
+        else:
+            differences = {}
     
     # to do: melt df, CI calculate, based on group and item
     infoCols = retrieve_data.getInformantDataGrammar(imputed=True).columns.to_list()
@@ -2104,6 +2277,8 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
         pl.std('value').alias('std')
     )
     meandf = meanplf.to_pandas()
+    if sortby == "twin_difference":
+        meandf['twin_difference'] = meandf['item'].map(differences)
 
     # Pre-compute IQR and KW ε² per item for sort options
     if sortby in ('iqr', 'kw'):
@@ -2124,7 +2299,11 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
         meandf['iqr'] = iqr_vals
         if sortby == 'kw':
             meandf['kw'] = kw_vals
-    if (len(modes) > 1 or len(modes) == 1) and not pairs:
+    if sortby == "twin_difference":
+        meandf = meandf.sort_values(
+            by=['twin_difference', 'item'], ascending=True, na_position='first', ignore_index=True
+        )
+    elif (len(modes) > 1 or len(modes) == 1) and not pairs:
         # Create twin item pairs
         meta = retrieve_data.getGrammarMeta()
         item_twins = {}
@@ -2286,6 +2465,14 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
     
     if(not pd.api.types.is_integer_dtype(df['group'])):
         df['group'] = df['group'].astype(str)
+
+    if plot_mode == "twin_means" and pairs:
+        return getEmptyPlot("Twin means require individual item ratings, not item differences.")
+    if plot_mode in ("normal", "twin_means"):
+        return create_dodged_item_plot(
+            df, meandf, groupby, variety_color_map, pairs, use_perceptual_scale,
+            twins=plot_mode == "twin_means",
+        )
     
     # Handle split by variety mode
     if split_by_variety:
@@ -2929,7 +3116,7 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
             ticktext=['Written only','-4','-3','-2','-1','Neutral','1','2','3','4','Spoken only'],
             range=[-5.5, 5.5]
         )
-    fig.update_yaxes(title_text="RF importance", secondary_y=True,fixedrange=True)
+    fig.update_yaxes(secondary_y=True, fixedrange=True)
 
     return fig
 

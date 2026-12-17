@@ -1,5 +1,5 @@
 import dash_mantine_components as dmc
-from dash import register_page, dcc, html, ctx, callback, Output, Input, State, no_update
+from dash import register_page, dcc, html, ctx, callback, Output, Input, State, no_update, clientside_callback, ClientsideFunction
 from dash.exceptions import PreventUpdate
 from dash_iconify import DashIconify
 from pages.components.group_colors import color_controls
@@ -38,6 +38,18 @@ from pages.data.lexical_background import (
 )
 
 register_page(__name__, path="/lexical", name="Lexical Sets")
+
+for tree_id, function_name in (
+    ('participantsTreeLexical', 'participantsByYear'),
+    ('lexicalItemsTree', 'items'),
+):
+    clientside_callback(
+        ClientsideFunction(namespace='treeSelectionCounts', function_name=function_name),
+        Output(tree_id, 'data', allow_duplicate=True),
+        Input(tree_id, 'checked'),
+        Input(tree_id, 'data'),
+        prevent_initial_call='initial_duplicate',
+    )
 
 persistence_type = "memory"
 persist_UI = True

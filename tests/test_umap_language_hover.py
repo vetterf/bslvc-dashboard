@@ -118,3 +118,48 @@ def test_old_cached_figures_are_not_reused(umap_data, mock_umap, monkeypatch):
     fig, _ = umap_background.get_cached_umap_plot(*args, informants=umap_data)
     assert cache.keys == [f"umap_{key}", f"umap_{key}"]
     assert "Languages used at home" in next(trace for trace in fig.data if trace.type == "scatter").hovertemplate
+
+
+def test_purity_survives_preset_cache_and_exports_by_id(umap_data, mock_umap, monkeypatch):
+    import app
+    from pages.grammar import download_umap_coordinates, render_umap_quality_metrics
+
+    data = umap_data.iloc[[0, 1, 0, 1, 0, 1, 0]].reset_index(drop=True)
+    data['InformantID'] = list('abcdefg')
+    data.loc[5, ['MainVariety', 'MainVariety_Original']] = ['Other', 'UNCLEAR']
+    data['Variety_Type'] = [' AI-ENL ', 'EFL', None, 'EFL', 'UNCLEAR', None, 'ESL']
+    data['A1'], data['A2'] = [1, 0, 8, 7, 4, 10, 2], [0, 1, 7, 8, 3, 0, 3]
+    data['unused'] = [10, 0, 0, 10, 0, 10, 0]
+    args = dict(grammarData=data, GrammarItemsCols=['A1', 'A2', 'unused'], informants=data,
+                selected_informants=list('abcdef'), items=['A1', 'A2'], n_neighbours=2,
+                standardize='mean_center', distance_metric='cosine', umap_4d=True)
+    # Same requested IDs, but a different subset actually present in the rating data.
+    gf.getUMAPplot(**{**args, 'grammarData': data.iloc[:5]})
+    _, fresh_metrics = gf.getUMAPplot(**args)
+    monkeypatch.setattr(gf.umap, "UMAP", lambda **kwargs: pytest.fail("unexpected refit on cache hit"))
+    fig, metrics = gf.getUMAPplot(**args)
+    assert metrics == fresh_metrics
+    assert metrics['neighbourhood_purity']['MainVariety']['mean'] == pytest.approx(0.8)
+    assert metrics['neighbourhood_purity']['Variety_Type']['mean'] == pytest.approx(1 / 3)
+    for color, field in [('Gender', 'MainVariety'), ('Variety type', 'Variety_Type')]:
+        _, badges, details = render_umap_quality_metrics(metrics, color)
+        assert details and 'Mean purity' in str(badges) and 'Trustworthiness' not in str(badges)
+        archive_data = download_umap_coordinates(
+            1, fig.to_plotly_json(), list('abcdef'), ['A1', 'A2'], {}, 25, 0.1,
+            'cosine', 'mean_center', False, 2.0, False, False, False, True, color,
+        )
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(archive_data['content']))) as archive:
+            df = pd.read_csv(archive.open(next(n for n in archive.namelist() if n.endswith('.csv')))).set_index('id')
+            log = archive.read(next(n for n in archive.namelist() if n.endswith('.txt'))).decode()
+        assert sorted(df.index) == list('abcdef')  # No duplicate rows for the second subplot.
+        assert df.loc['f', ['purity_group', 'neighbourhood_purity']].isna().all()
+        assert df['purity_k'].eq(2).all() and df['purity_group_label'].eq(field).all()
+        assert f'Neighbourhood purity group label: {field}' in log
+        assert 'Neighbourhood purity k (labelled neighbours): 2' in log
+        if color == 'Gender':
+            assert df.loc['a', ['purity_group', 'neighbourhood_purity']].tolist() == ['England', 1]
+            assert df.loc['d', 'neighbourhood_purity'] == 0.5
+        else:
+            assert df.loc['a', ['purity_group', 'neighbourhood_purity']].tolist() == ['ENL', 0]
+            assert df.loc[['c', 'e'], 'neighbourhood_purity'].isna().all()
+            assert df.loc['d', ['purity_group', 'neighbourhood_purity']].tolist() == ['EFL', 0.5]

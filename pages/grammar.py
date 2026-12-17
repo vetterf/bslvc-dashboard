@@ -4,6 +4,7 @@ import pages.data.retrieve_data as retrieve_data
 from pages.data.grammarFunctions import *
 from pages.data.grammarFunctions import _participants_hash
 from pages.data.group_colors import tag_group_colors
+from pages.data.grammar_settings import decode_settings_code, validate_settings
 from pages.components.group_colors import color_controls
 from time import sleep
 
@@ -12,12 +13,10 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
-from dash import dcc, dash_table, html,ctx, callback, Output, Input, State, clientside_callback, no_update
+from dash import dcc, dash_table, html,ctx, callback, Output, Input, State, clientside_callback, ClientsideFunction, no_update
 import umap
 import pickle
 from dash.exceptions import PreventUpdate
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, confusion_matrix, precision_score, recall_score, ConfusionMatrixDisplay, f1_score
 from sklearn.model_selection import RandomizedSearchCV, train_test_split
 from scipy.stats import randint
 import polars as pl
@@ -44,6 +43,15 @@ emptyFig = go.Figure()
 emptyFig.update_layout(template="simple_white")
 persistence_type="memory"
 persist_UI=True
+
+for tree_id in ('participantsTree', 'grammarItemsTree'):
+    clientside_callback(
+        ClientsideFunction(namespace='treeSelectionCounts', function_name='items'),
+        Output(tree_id, 'data', allow_duplicate=True),
+        Input(tree_id, 'checked'),
+        Input(tree_id, 'data'),
+        prevent_initial_call='initial_duplicate',
+    )
 
 # all symbols with -open; used for grouping data points in the UMAP plot
 symbols = [100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115]
@@ -95,8 +103,8 @@ def get_grammar_items_cols_cached():
 def get_grammar_items_cols_pairs_cached():
     return retrieve_data.getGrammarItemsCols("item_pairs")
 
-def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participants=None, split_by_variety=False, importance_label="RF importance", group_colors=None):
-    """Get RF plot from cache or compute if not exists"""
+def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participants=None, split_by_variety=False, group_colors=None):
+    """Get the group comparison plot from cache or compute it."""
     # Create cache key from parameters
     key_data = {
         'data_shape': data.shape if hasattr(data, 'shape') else len(data),
@@ -105,7 +113,7 @@ def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participant
         'pairs': pairs,
         'participants': sorted(participants) if participants is not None else None,
         'split_by_variety': split_by_variety,
-        'importance_label': importance_label,
+        'importance_label': "Kruskal-Wallis ε²",
         'group_colors': sorted(group_colors.items()) if group_colors else None,
         'data_hash': hashlib.md5(str(data.values.tolist() if hasattr(data, 'values') else str(data)).encode()).hexdigest()[:8]
     }
@@ -122,7 +130,6 @@ def get_cached_rf_plot(data, importance_ratings, value_range, pairs, participant
         value_range=value_range,
         pairs=pairs,
         split_by_variety=split_by_variety,
-        importance_label=importance_label,
         group_colors=group_colors,
     )
     
@@ -182,6 +189,8 @@ customSetWarningModal = dmc.Modal(
     ],
 )
 
+UMAP_PLOT_STYLE = {"display": "block", "maxHeight": "calc(100vh - 205px)", "overflowY": "auto"}
+
 UmapPlotContainer = dmc.Container([
 
         dmc.Grid(children=[
@@ -193,6 +202,7 @@ UmapPlotContainer = dmc.Container([
                         data=[
                             {"value": "umap-plot", "label": "Participant Similarity Plot"},
                             {"value": "rf-plot", "label": "Group Comparison"},
+                            {"value": "umap-purity", "label": "Neighbourhood Purity"},
                         ],
                         value="umap-plot",
                         color="blue",
@@ -212,7 +222,7 @@ UmapPlotContainer = dmc.Container([
                                 'scale': 1
                             }
                         }),
-                        # Quality metrics bar shown below the plot after rendering
+                        # Embedding quality metrics shown below the plot.
                         html.Div(id="umap-quality-metrics-display", style={"display": "none"},
                             children=[
                                 dmc.Group(
@@ -224,7 +234,13 @@ UmapPlotContainer = dmc.Container([
                             ]
                         ),
                     ],
-                    style={"display": "block"}
+                    style=UMAP_PLOT_STYLE
+                ),
+
+                html.Div(
+                    id="umap-purity-container",
+                    children=[html.Div(id="umap-purity-content")],
+                    style={"display": "none"},
                 ),
                 
                 # RF plot (conditional display)
@@ -263,43 +279,11 @@ UmapPlotContainer = dmc.Container([
                         html.Div(
                             id="rf-table-subview",
                             children=[
-                                # Tabs within a Card
                                 dmc.Card(
                                     children=[
-                                        dmc.Tabs(
-                                            value="performance",
-                                            children=[
-                                                dmc.TabsList([
-                                                    dmc.TabsTab("Performance", value="performance", leftSection=DashIconify(icon="tabler:chart-bar", width=16)),
-                                                    dmc.TabsTab("Confusion Matrix", value="confusion", leftSection=DashIconify(icon="tabler:table", width=16)),
-                                                    dmc.TabsTab("Top Items", value="top-items", leftSection=DashIconify(icon="tabler:list-numbers", width=16)),
-                                                ]),
-                                                dmc.TabsPanel(
-                                                    value="performance",
-                                                    children=dmc.Stack([
-                                                        html.Div(id="rf-oob-error-display", children=[
-                                                            dmc.Text("OOB Error: N/A", size="sm", c="dimmed")
-                                                        ]),
-                                                        dmc.Divider(label="F1 Scores by Variety", labelPosition="center", my="md"),
-                                                        html.Div(id="rf-f1-scores-display", children=[
-                                                            dmc.Text("F1 scores: N/A", size="sm", c="dimmed")
-                                                        ]),
-                                                    ], gap="sm")
-                                                ),
-                                                dmc.TabsPanel(
-                                                    value="confusion",
-                                                    children=html.Div(id="rf-confusion-matrix-display", children=[
-                                                        dmc.Text("No data available yet.", size="sm", c="dimmed")
-                                                    ])
-                                                ),
-                                                dmc.TabsPanel(
-                                                    value="top-items",
-                                                    children=html.Div(id="rf-top-features-display", children=[
-                                                        dmc.Text("No data available yet.", size="sm", c="dimmed")
-                                                    ])
-                                                ),
-                                            ],
-                                        ),
+                                        html.Div(id="rf-top-features-display", children=[
+                                            dmc.Text("No data available yet.", size="sm", c="dimmed")
+                                        ]),
                                     ],
                                     withBorder=True,
                                     shadow="sm",
@@ -888,7 +872,10 @@ informantSelectionAccordion = dmc.AccordionItem(
                                             dmc.Button("<1%", id='batch-select-missing-1', size="xs", variant="light"),
                                             dmc.Button("<2%", id='batch-select-missing-2', size="xs", variant="light"),
                                         ], gap="xs", mb="xs"),
-  
+                                        dmc.Text("Modify current selection:", size="xs", fw=600, c="dimmed"),
+                                        dmc.Group(children=[
+                                            dmc.Button("Balance by variety", id='balance-current-varieties', size="xs", variant="light"),
+                                        ], gap="xs", mb="xs"),
                                     ])
                                 ),
                             ],
@@ -1119,7 +1106,7 @@ itemSelectionAccordion = dmc.AccordionItem(
                                                 dmc.Switch(
                                                     id="use-perceptual-scale-switch",
                                                     label="Use perceptual scale",
-                                                    description="Convert 0–5 ratings to perceptual percentages: 0→0%, 1→11%, 2→27%, 3→67%, 4→81%, 5→100%",
+                                                    description="Convert 0–5 ratings to perceptual percentages: 0→0%, 1→11%, 2→27%, 3→67%, 4→83%, 5→100%",
                                                     checked=False,
                                                     disabled=False,
                                                     persistence=persist_UI,
@@ -1173,6 +1160,10 @@ umapSettingsAccordion = dmc.AccordionItem(
                             size="xs",
                             allowDeselect=False,
                             persistence=persist_UI, persistence_type=persistence_type
+                        ),
+                        dmc.Checkbox(
+                            id="umap-size-by-purity", label="Size points by neighbourhood purity",
+                            size="xs", checked=False,
                         ),
                         dmc.Select(
                             label="Distance metric:",
@@ -1301,6 +1292,7 @@ itemPlotSettingsAccordion = dmc.AccordionItem([
                 data=[
                     {"value":"normal","label":"Mean (95% CI)"},
                     {"value":"split_by_variety","label":"Mean (95% CI - split varieties)"},
+                    {"value":"twin_means","label":"Mean (written-spoken comparison)"},
                     {"value":"diverging","label":"Diverging stacked bars"},
                     {"value":"informant_boxplot","label":"Informant mean of selected items (boxplot)"},
                     {"value":"correlation_matrix","label":"Correlation matrix"},
@@ -1332,6 +1324,7 @@ itemPlotSettingsAccordion = dmc.AccordionItem([
                     {"value":"iqr","label":"IQR (spread)"},
                     {"value":"kw","label":"Kruskal-Wallis ε² (group effect)"},
                     {"value":"alpha","label":"Alphabetically"},
+                    {"value":"twin_difference","label":"Spoken - written difference","disabled":True},
                 ],
                 size="xs",
                 allowDeselect=False,
@@ -1350,19 +1343,6 @@ umapGroupCompAccordion = dmc.AccordionItem(
                 ),
                 dmc.AccordionPanel(
                     dmc.Stack(gap='md',children=[
-                        dmc.Text("Variable ordering method:", size="xs", fw=600, c="dimmed"),
-                        dmc.SegmentedControl(
-                            id="rf-ordering-method",
-                            data=[
-                                {"value": "kw", "label": "Kruskal-Wallis ε²"},
-                                {"value": "rf", "label": "Random Forest"},
-                            ],
-                            value="kw",
-                            size="xs",
-                            fullWidth=True,
-                            persistence=persist_UI,
-                            persistence_type=persistence_type,
-                        ),
                         dmc.Stack(gap="xs", children=[
                             dmc.Text("Filter by Average Rating:", size="xs", fw=600, c="dimmed"),
                             dmc.Text("Show only items where all groups rate within this range", size="xs", c="dimmed"),
@@ -1388,15 +1368,6 @@ umapGroupCompAccordion = dmc.AccordionItem(
                                 mb="md"  # Add bottom margin to prevent overlap
                             ),
                         ]),
-                        dmc.Checkbox(
-                            id="rf-use-zscores",
-                            label="Use Z-Scores for Random Forest",
-                            description="Standardize participant ratings row-wise before training",
-                            size="sm",
-                            checked=False,
-                            persistence=persist_UI,
-                            persistence_type=persistence_type
-                        ),
                     ])
                 ),
             ],
@@ -1827,6 +1798,7 @@ layout = dmc.Container([
     dcc.Store(id="item-plot-settings-store", storage_type="memory", data=None),  # Store settings used to generate last item plot
     dcc.Store(id="last-sociodemographic-settings", storage_type="session"),  # Cache for sociodemographic plot settings
     dcc.Store(id="restore-items-pending", storage_type="memory", data=None),  # Pending grammar items to restore after type-switch on paste
+    dcc.Store(id="restore-participants-pending", storage_type="memory", data=None),
     # Directly show Grammar Analysis content (no outer tabs)
     grammarAnalysisC,
     
@@ -1997,7 +1969,23 @@ def disable_controls_for_correlation_matrix(plot_mode):
         return False, False  # Both enabled for twin correlation
     return False, False  # Enable both dropdowns
 
-# Callback to enable/disable Twin correlation option based on item-difference switch
+
+@callback(
+    [Output('items-sort-by', 'data'),
+     Output('items-sort-by', 'value', allow_duplicate=True)],
+    Input('items-plot-mode', 'value'),
+    [State('items-sort-by', 'data'), State('items-sort-by', 'value')],
+    prevent_initial_call='initial_duplicate',
+)
+def toggle_twin_difference_sort(plot_mode, options, current_sort):
+    enabled = plot_mode == 'twin_means'
+    options = [
+        {**option, 'disabled': not enabled} if option.get('value') == 'twin_difference' else option
+        for option in options
+    ]
+    return options, 'mean' if not enabled and current_sort == 'twin_difference' else no_update
+
+# Callback to enable compatible twin options based on the item-difference switch
 @callback(
     Output('items-plot-mode', 'data'),
     Input('grammar-type-switch', 'checked'),
@@ -2005,11 +1993,13 @@ def disable_controls_for_correlation_matrix(plot_mode):
     prevent_initial_call=True
 )
 def toggle_twin_correlation_option(pairs_enabled, current_data):
-    """Enable or disable the Twin correlation option depending on item-difference switch"""
+    """Enable the twin plot options compatible with the item-difference switch."""
     updated_data = []
     for item in current_data:
         if isinstance(item, dict) and item.get('value') == 'twin_correlation':
             updated_data.append({**item, 'disabled': not pairs_enabled})
+        elif isinstance(item, dict) and item.get('value') == 'twin_means':
+            updated_data.append({**item, 'disabled': bool(pairs_enabled)})
         else:
             updated_data.append(item)
     return updated_data
@@ -2028,7 +2018,7 @@ def toggle_perceptual_scale_availability(pairs_enabled, current_checked):
         return True, False  # disabled, unchecked
     return False, current_checked  # re-enable, keep current state
 
-# Reset plot mode if twin_correlation is selected but pairs gets disabled
+# Reset incompatible twin plot modes when the item-difference switch changes
 @callback(
     Output('items-plot-mode', 'value', allow_duplicate=True),
     Input('grammar-type-switch', 'checked'),
@@ -2036,8 +2026,8 @@ def toggle_perceptual_scale_availability(pairs_enabled, current_checked):
     prevent_initial_call=True
 )
 def reset_plot_mode_on_pairs_change(pairs_enabled, current_mode):
-    """If twin_correlation is currently selected but pairs is turned off, reset to normal"""
-    if not pairs_enabled and current_mode == 'twin_correlation':
+    """Reset a twin plot mode when it is incompatible with the selected data."""
+    if (not pairs_enabled and current_mode == 'twin_correlation') or (pairs_enabled and current_mode == 'twin_means'):
         return 'normal'
     return no_update
 
@@ -2058,6 +2048,55 @@ def update_participants_selection(select_all_clicks, deselect_all_clicks, inform
     elif button_clicked == 'deselect-all-participants':
         return []
     return no_update
+
+
+@callback(
+    [Output('participantsTree', 'checked', allow_duplicate=True),
+     Output('notify-container', 'children', allow_duplicate=True)],
+    Input('balance-current-varieties', 'n_clicks'),
+    [State('participantsTree', 'checked'), State('informants-store', 'data')],
+    prevent_initial_call=True,
+)
+def balance_current_varieties(n_clicks, checked, informants_data):
+    if not n_clicks:
+        return no_update, no_update
+
+    def notification(message, color):
+        return dmc.Notification(
+            title="Balance by variety", message=message, color=color,
+            action="show", autoClose=5000, position="top-right",
+        )
+
+    if not checked:
+        return no_update, notification("Select participants before balancing.", "orange")
+    if not informants_data:
+        return no_update, notification("Participant data is unavailable. Please reload the page.", "red")
+
+    data = pd.DataFrame(informants_data)
+    selected = data[data['InformantID'].isin(checked)]
+    if (selected['InformantID'].nunique() != len(set(checked))
+            or selected['InformantID'].duplicated().any()
+            or selected['MainVariety'].isna().any()
+            or selected['MainVariety'].eq('').any()):
+        return no_update, notification(
+            "The current selection contains participants with missing or unavailable variety data.", "red"
+        )
+
+    groups = selected.groupby('MainVariety', sort=True)
+    target = int(groups.size().min())
+    if len(selected) == target * groups.ngroups:
+        return no_update, notification("The current selection is already balanced by variety.", "blue")
+
+    kept = set()
+    for _, group in groups:
+        if len(group) > target:
+            group = group.sort_values('InformantID').sample(n=target, random_state=42)
+        kept.update(group['InformantID'])
+    balanced = [participant for participant in checked if participant in kept]
+    return balanced, notification(
+        f"Selected {target} participants per variety ({len(balanced)} total).", "green"
+    )
+
 
 # Callback to toggle sidebar visibility
 @callback(
@@ -2278,16 +2317,59 @@ def warn_kde_without_densemap(kde_checked, densemap_checked):
     return no_update
 
 
-# Render UMAP quality metrics below the plot
+PURITY_HELP = (
+    "Share of a participant's nearest neighbours with the same label, measured in the "
+    "original imputed rating space rather than on the plot. Chance is the expected share "
+    "if labels were shuffled."
+)
+
+
+def _purity_field(color_by):
+    return 'Variety_Type' if color_by == 'Variety type' else 'MainVariety'
+
+
+def _purity_details(purity, label):
+    groups = purity['summary']
+    names = [g['group'] + (' *' if g['unreliable'] else '') for g in groups]
+    summary = dmc.Table(
+        data={'head': [label, 'Participants', 'Mean purity', 'Chance', 'Difference (pp)'],
+              'body': [[name, g['n'], f"{g['mean']:.1%}", f"{g['chance']:.1%}",
+                        f"{100 * g['difference']:+.1f}"] for name, g in zip(names, groups)]},
+        striped=True, fz="xs",
+    )
+    composition = dmc.Table([
+        dmc.TableThead(dmc.TableTr([dmc.TableTh(label)] + [dmc.TableTh(g['group']) for g in groups])),
+        dmc.TableTbody([
+            dmc.TableTr([dmc.TableTh(name)] + [
+                dmc.TableTd(f"{share:.1%}", style={"backgroundColor": f"rgba(34, 139, 230, {0.5 * share})"})
+                for share in row
+            ]) for name, row in zip(names, purity['composition'])
+        ]),
+    ], fz="xs", withColumnBorders=True)
+    return dmc.Stack([
+        dmc.Text(PURITY_HELP, size="sm"),
+        dmc.Text(f"k = {purity['k']}. Chance is (group size − 1) / (labelled participants − 1).", size="xs"),
+        dmc.Text("Purity by group", fw=500, size="sm"),
+        summary,
+        *([dmc.Text("* Fewer than k + 1 participants.", size="xs", c="dimmed")]
+          if any(g['unreliable'] for g in groups) else []),
+        dmc.Text("Neighbour composition: each row shows how its neighbours are distributed "
+                 "across the column groups (100% before rounding).", size="sm"),
+        composition,
+    ], gap="sm", style={"overflowX": "auto"})
+
+
 @callback(
     [Output('umap-quality-metrics-display', 'style'),
-     Output('umap-quality-metrics-badges', 'children')],
+     Output('umap-quality-metrics-badges', 'children'),
+     Output('umap-purity-content', 'children')],
     Input('umap-quality-metrics', 'data'),
+    Input('umap-color-dropdown', 'value'),
     prevent_initial_call=True
 )
-def render_umap_quality_metrics(metrics):
+def render_umap_quality_metrics(metrics, color_by):
     if not metrics:
-        return {"display": "none"}, []
+        return {"display": "none"}, [], None
 
     def _badge(label, value, description, color):
         return dmc.Group(gap=4, align="center", children=[
@@ -2301,6 +2383,7 @@ def render_umap_quality_metrics(metrics):
             dmc.Tooltip(
                 label=description,
                 position="top",
+                multiline=True, w=310,
                 children=dmc.ActionIcon(
                     dmc.Text("?", size="xs"),
                     size="xs",
@@ -2310,29 +2393,49 @@ def render_umap_quality_metrics(metrics):
             ),
         ])
 
-    k = metrics.get('k', 10)
-    trust = metrics.get('trustworthiness', 0)
-    cont  = metrics.get('continuity', 0)
+    badges = []
+    if 'trustworthiness' in metrics and 'continuity' in metrics:
+        k = metrics['k']
+        trust, cont = metrics['trustworthiness'], metrics['continuity']
+        badges.extend([
+            _badge(
+                "Trustworthiness", trust,
+                f"Fraction of each point's {k}-NN in the low-D space that were also neighbours in the high-D space. "
+                "Penalises false neighbours introduced by the projection.",
+                "blue" if trust >= 0.8 else "yellow" if trust >= 0.70 else "red",
+            ),
+            _badge(
+                "Continuity", cont,
+                f"Fraction of each point's {k}-NN in the high-D space that remain neighbours in the low-D space. "
+                "Penalises true neighbours that were torn apart by the projection.",
+                "blue" if cont >= 0.80 else "yellow" if cont >= 0.70 else "red",
+            ),
+            dmc.Text(f"(k = {k})", size="xs", c="dimmed"),
+        ])
 
-    badges = [
-        _badge(
-            "Trustworthiness",
-            trust,
-            f"Fraction of each point's {k}-NN in the low-D space that were also neighbours in the high-D space. "
-            "Penalises false neighbours introduced by the projection.",
-            "blue" if trust >= 0.8 else "yellow" if trust >= 0.70 else "red",
-        ),
-        _badge(
-            "Continuity",
-            cont,
-            f"Fraction of each point's {k}-NN in the high-D space that remain neighbours in the low-D space. "
-            "Penalises true neighbours that were torn apart by the projection.",
-            "blue" if cont >= 0.80 else "yellow" if cont >= 0.70 else "red",
-        ),
-        dmc.Text(f"(k = {k})", size="xs", c="dimmed"),
-    ]
-
-    return {"display": "block"}, badges
+    purity_content = None
+    field = _purity_field(color_by)
+    label = "Variety type" if field == 'Variety_Type' else "Variety"
+    purity = metrics.get('neighbourhood_purity', {}).get(field)
+    if purity is not None:
+        mean_badge = None
+        if purity['mean'] is None:
+            mean_badge = dmc.Text(
+                f"{label} purity is unavailable because fewer than two participants have labels.",
+                size="sm", c="dimmed",
+            )
+        else:
+            mean_badge = _badge(
+                f"Mean purity ({label.lower()})", purity['mean'],
+                f"Mean across labelled participants (k = {purity['k']}). {PURITY_HELP}", "grape",
+            )
+        purity_content = dmc.Stack([
+            dmc.Title("Neighbourhood Purity", order=4),
+            dmc.Group([mean_badge], justify="flex-start"),
+            _purity_details(purity, label) if purity['mean'] is not None else None,
+        ], gap="md")
+    quality_style = {"display": "block"} if badges else {"display": "none"}
+    return quality_style, badges, purity_content
 
 
 # Callback to manage imputed data switch based on plot type
@@ -3297,12 +3400,26 @@ def deselect_table_rows_in_tree(n_clicks, selected_rows, current_checked, pairs)
     
     return updated_checked
 
-# Clientside callback to copy settings to clipboard (100% client-side for security)
+def _flatten_tree_values(nodes):
+    """Return all selectable values from a server-generated tree."""
+    for node in nodes or []:
+        if not isinstance(node, dict):
+            continue
+        value = node.get("value")
+        if type(value) in (str, int):
+            yield value
+        yield from _flatten_tree_values(node.get("children"))
+
+
+# Clientside callback to copy settings to clipboard.
 clientside_callback(
     """
     function(n_clicks, participants, items, plot_type, group_by, sort_by, 
              plot_mode, n_neighbors, min_dist, distance_metric, 
-             standardize, pairs, use_imputed) {
+             standardize, pairs, use_imputed, perceptual_scale, color_by,
+             size_by_purity, densmap, dens_lambda, three_d, four_d,
+             kde_contours, group_comparison_average_range, regional_mapping,
+             include_ai, group_colors) {
         if (!n_clicks) {
             return window.dash_clientside.no_update;
         }
@@ -3318,49 +3435,56 @@ clientside_callback(
             item_plot_settings: {
                 group_by: group_by || "variety",
                 sort_by: sort_by || "mean",
-                plot_mode: plot_mode || "normal"
+                plot_mode: plot_mode || "normal",
+                use_perceptual_scale: perceptual_scale
             },
             umap_settings: {
                 n_neighbors: n_neighbors,
                 min_dist: min_dist,
                 distance_metric: distance_metric,
-                standardize: standardize || "none"
-            }
+                standardize: standardize || "none",
+                color_by: color_by,
+                size_by_purity: size_by_purity,
+                densmap: densmap,
+                dens_lambda: dens_lambda,
+                three_d: three_d,
+                four_d: four_d,
+                kde_contours: kde_contours,
+                group_comparison_average_range: group_comparison_average_range
+            },
+            participant_settings: {
+                regional_mapping: regional_mapping,
+                include_ai: include_ai
+            },
+            group_colors: group_colors || {}
         };
         
         // Convert to JSON and encode to base64 (client-side only)
         const jsonString = JSON.stringify(settings, null, 2);
         const base64Settings = btoa(unescape(encodeURIComponent(jsonString)));
         
-        // Copy to clipboard
-        navigator.clipboard.writeText(base64Settings).then(
+        return navigator.clipboard.writeText(base64Settings).then(
             function() {
-                // Show success notification
-                const notification = {
+                return [{
                     action: "show",
                     message: "Settings copied to clipboard! Share this code with others.",
                     title: "Success",
                     icon: "tabler:check",
                     color: "green",
                     autoClose: 5000
-                };
-                return [notification];
+                }];
             },
-            function(err) {
-                // Show error notification
-                const notification = {
+            function() {
+                return [{
                     action: "show",
                     message: "Failed to copy to clipboard. Please check browser permissions.",
                     title: "Error",
                     icon: "tabler:x",
                     color: "red",
                     autoClose: 5000
-                };
-                return [notification];
+                }];
             }
         );
-        
-        return window.dash_clientside.no_update;
     }
     """,
     Output("notify-container", "children", allow_duplicate=True),
@@ -3376,7 +3500,19 @@ clientside_callback(
      State('umap-distance-metric-dropdown', 'value'),
      State('umap-standardize-checkbox', 'value'),
      State('grammar-type-switch', 'checked'),
-     State('use-imputed-data-switch', 'checked')],
+     State('use-imputed-data-switch', 'checked'),
+     State('use-perceptual-scale-switch', 'checked'),
+     State('umap-color-dropdown', 'value'),
+     State('umap-size-by-purity', 'checked'),
+     State('umap-densemap-checkbox', 'checked'),
+     State('umap-dens-lambda-slider', 'value'),
+     State('umap-3d-checkbox', 'checked'),
+     State('umap-4d-checkbox', 'checked'),
+     State('umap-kde-contours-checkbox', 'checked'),
+     State('RF_avg_range', 'value'),
+     State('regional-mapping-switch', 'checked'),
+     State('include-ai-switch', 'checked'),
+     State('group-color-palette', 'data')],
     prevent_initial_call=True
 )
 
@@ -3408,184 +3544,151 @@ def toggle_paste_modal(open_clicks, cancel_clicks, load_clicks, is_open):
      Output('umap-standardize-checkbox', 'value', allow_duplicate=True),
      Output('grammar-type-switch', 'checked', allow_duplicate=True),
      Output('use-imputed-data-switch', 'checked', allow_duplicate=True),
+     Output('use-perceptual-scale-switch', 'checked', allow_duplicate=True),
+     Output('umap-color-dropdown', 'value', allow_duplicate=True),
+     Output('umap-size-by-purity', 'checked', allow_duplicate=True),
+     Output('umap-densemap-checkbox', 'checked', allow_duplicate=True),
+     Output('umap-dens-lambda-slider', 'value', allow_duplicate=True),
+     Output('umap-3d-checkbox', 'checked', allow_duplicate=True),
+     Output('umap-4d-checkbox', 'checked', allow_duplicate=True),
+     Output('umap-kde-contours-checkbox', 'checked', allow_duplicate=True),
+     Output('RF_avg_range', 'value', allow_duplicate=True),
+     Output('regional-mapping-switch', 'checked', allow_duplicate=True),
+     Output('include-ai-switch', 'checked', allow_duplicate=True),
      Output("notify-container", "children", allow_duplicate=True),
      Output("paste-settings-textarea", "value"),
-     Output('restore-items-pending', 'data', allow_duplicate=True)],
+     Output('restore-items-pending', 'data', allow_duplicate=True),
+     Output('restore-participants-pending', 'data', allow_duplicate=True),
+     Output('group-color-palette', 'data', allow_duplicate=True)],
     Input("load-pasted-settings", "n_clicks"),
     [State("paste-settings-textarea", "value"),
-     State('grammar-type-switch', 'checked')],
+     State('grammar-type-switch', 'checked'),
+     State('regional-mapping-switch', 'checked'),
+     State('include-ai-switch', 'checked')],
     prevent_initial_call=True
 )
-def load_pasted_settings(n_clicks, pasted_text, current_pairs):
-    """Load and validate pasted settings with security checks"""
+def load_pasted_settings(n_clicks, pasted_text, current_pairs, current_regional_mapping, current_include_ai):
+    """Load only settings supported by the current interface."""
     if not n_clicks or not pasted_text:
-        return [no_update] * 15
-    
-    import json
-    import base64
-    
-    try:
-        # Security check 1: Size limit (prevent DOS attacks)
-        if len(pasted_text) > 100000:  # ~100KB limit
-            notification = dmc.Notification(
-                title="Error",
-                message="Settings string too large. Maximum 100KB allowed.",
-                color="red",
-                action="show",
-                autoClose=5000,
-                icon=DashIconify(icon="tabler:x"),
-            )
-            return [no_update] * 13 + [notification, "", no_update]
-        
-        # Security check 2: Base64 decode (will fail if not valid base64)
-        try:
-            decoded_bytes = base64.b64decode(pasted_text)
-            decoded_string = decoded_bytes.decode('utf-8')
-        except Exception:
-            notification = dmc.Notification(
-                title="Error",
-                message="Invalid settings format. Please paste a valid settings code.",
-                color="red",
-                action="show",
-                autoClose=5000,
-                icon=DashIconify(icon="tabler:x"),
-            )
-            return [no_update] * 13 + [notification, "", no_update]
-        
-        # Security check 3: JSON parse with size limit
-        try:
-            settings = json.loads(decoded_string)
-        except json.JSONDecodeError:
-            notification = dmc.Notification(
-                title="Error",
-                message="Invalid JSON format in settings.",
-                color="red",
-                action="show",
-                autoClose=5000,
-                icon=DashIconify(icon="tabler:x"),
-            )
-            return [no_update] * 13 + [notification, "", no_update]
-        
-        # Security check 4: Validate expected structure
-        required_keys = {'plot_type', 'participants', 'items', 'pairs', 'use_imputed', 
-                        'item_plot_settings', 'umap_settings'}
-        if not all(key in settings for key in required_keys):
-            notification = dmc.Notification(
-                title="Error",
-                message="Settings missing required fields.",
-                color="red",
-                action="show",
-                autoClose=5000,
-                icon=DashIconify(icon="tabler:x"),
-            )
-            return [no_update] * 13 + [notification, "", no_update]
-        
-        # Security check 5: Validate data types
-        if not isinstance(settings['participants'], list):
-            settings['participants'] = []
-        if not isinstance(settings['items'], list):
-            settings['items'] = []
-        if not isinstance(settings['pairs'], bool):
-            settings['pairs'] = False
-        if not isinstance(settings['use_imputed'], bool):
-            settings['use_imputed'] = False
-        
-        # Security check 6: Validate nested structures
-        item_settings = settings.get('item_plot_settings', {})
-        umap_settings = settings.get('umap_settings', {})
-        
-        if not isinstance(item_settings, dict) or not isinstance(umap_settings, dict):
-            notification = dmc.Notification(
-                title="Error",
-                message="Invalid settings structure.",
-                color="red",
-                action="show",
-                autoClose=5000,
-                icon=DashIconify(icon="tabler:x"),
-            )
-            return [no_update] * 13 + [notification, "", no_update]
-        
-        # Extract validated values with defaults
-        participants = settings['participants']
-        items = settings['items']
-        plot_type = settings.get('plot_type', 'items')
-        group_by = item_settings.get('group_by', 'variety')
-        sort_by = item_settings.get('sort_by', 'frequency')
-        plot_mode = item_settings.get('plot_mode', 'group')
-        n_neighbors = umap_settings.get('n_neighbors', 25)
-        min_dist = umap_settings.get('min_dist', 0.1)
-        distance_metric = umap_settings.get('distance_metric', 'cosine')
-        standardize = umap_settings.get('standardize', 'none')
-        # Coerce old bool values from saved settings
-        if standardize is True:
-            standardize = 'zscore'
-        elif standardize is False or standardize not in ('none', 'zscore', 'zscore_col', 'l2', 'mean_l2'):
-            standardize = 'none'
-        pairs = settings['pairs']
-        use_imputed = settings['use_imputed']
-        
-        # Security check 7: Validate value ranges and types
-        if not isinstance(n_neighbors, (int, float)) or n_neighbors < 2 or n_neighbors > 200:
-            n_neighbors = 25
-        if not isinstance(min_dist, (int, float)) or min_dist < 0 or min_dist > 1:
-            min_dist = 0.1
-        if distance_metric not in ['cosine', 'euclidean', 'manhattan']:
-            distance_metric = 'cosine'
-        if plot_type not in ['items', 'umap']:
-            plot_type = 'items'
-        if group_by not in ['variety', 'gender', 'age_group']:
-            group_by = 'variety'
-        if sort_by not in ['frequency', 'alphabetical']:
-            sort_by = 'frequency'
-        if plot_mode not in ['group', 'overlay']:
-            plot_mode = 'group'
-        
-        notification = dmc.Notification(
-            title="Success",
-            message=f"Settings loaded successfully! ({len(participants)} participants, {len(items)} items)",
-            color="green",
-            action="show",
-            autoClose=5000,
-            icon=DashIconify(icon="tabler:check"),
-        )
-        
-        # If the type switch already matches the saved state, set grammarItemsTree.checked directly
-        # (avoids triggering update_grammar_items_tree which would wipe the selection).
-        # If it differs, store the items so update_grammar_items_tree can apply them after rebuilding.
-        same_switch = (pairs == current_pairs)
-        grammar_items_out = items if same_switch else no_update
-        switch_out = no_update if same_switch else pairs
-        pending_out = None if same_switch else items
-        
-        return [
-            participants,
-            grammar_items_out,
-            plot_type,
-            group_by,
-            sort_by,
-            plot_mode,
-            n_neighbors,
-            min_dist,
-            distance_metric,
-            standardize,
-            switch_out,
-            use_imputed,
-            notification,
-            "",  # Clear textarea
-            pending_out
-        ]
-        
-    except Exception as e:
-        # Catch-all for any unexpected errors
+        return [no_update] * 28
+
+    def error_result(message):
         notification = dmc.Notification(
             title="Error",
-            message="Failed to load settings: Unexpected error",
+            message=message,
             color="red",
             action="show",
             autoClose=5000,
             icon=DashIconify(icon="tabler:x"),
         )
-        return [no_update] * 13 + [notification, "", no_update]
+        return [no_update] * 23 + [notification, "", no_update, no_update, no_update]
+
+    try:
+        decoded_settings = decode_settings_code(pasted_text)
+    except ValueError as error:
+        return error_result(str(error))
+
+    pairs = decoded_settings.get("pairs")
+    pairs = pairs if isinstance(pairs, bool) else False
+    participant_settings = decoded_settings.get("participant_settings")
+    if not isinstance(participant_settings, dict):
+        participant_settings = {}
+    regional_mapping = participant_settings.get("regional_mapping")
+    if not isinstance(regional_mapping, bool):
+        regional_mapping = bool(current_regional_mapping)
+    include_ai = participant_settings.get("include_ai")
+    if not isinstance(include_ai, bool):
+        include_ai = bool(current_include_ai)
+
+    available_informants = retrieve_data.getInformantDataGrammar(
+        imputed=True,
+        regional_mapping=regional_mapping,
+        include_ai=include_ai,
+    )
+    allowed_participants = set(_flatten_tree_values(drawParticipantsTree(available_informants)))
+    allowed_items = {
+        False: set(_flatten_tree_values(drawGrammarItemsTree(grammarMeta, pairs=False))),
+        True: set(_flatten_tree_values(drawGrammarItemsTree(grammarMetaPairs, pairs=True))),
+    }
+    allowed_groups = {
+        "variety": set(available_informants["MainVariety"].dropna().astype(str)),
+        "gender": set(available_informants["Gender"].dropna().astype(str)) | {
+            "Female", "Male", "Non-binary",
+        },
+        "vtype": {"ENL", "ESL", "EFL", "Other"},
+    }
+    try:
+        settings = validate_settings(
+            decoded_settings,
+            allowed_participants,
+            allowed_items,
+            allowed_groups,
+        )
+    except ValueError as error:
+        return error_result(str(error))
+
+    item_settings = settings["item_plot_settings"]
+    umap_settings = settings["umap_settings"]
+    participants = settings["participants"]
+    items = settings["items"]
+    pairs = settings["pairs"]
+    source_changed = (
+        regional_mapping != bool(current_regional_mapping)
+        or include_ai != bool(current_include_ai)
+    )
+    participant_selection_out = no_update if source_changed else participants
+    pending_participants_out = participants if source_changed else None
+    same_switch = (pairs == current_pairs)
+    grammar_items_out = items if same_switch else no_update
+    switch_out = no_update if same_switch else pairs
+
+    notification = dmc.Notification(
+        title="Success",
+        message=f"Settings loaded successfully! ({len(participants)} participants, {len(items)} items)",
+        color="green",
+        action="show",
+        autoClose=5000,
+        icon=DashIconify(icon="tabler:check"),
+    )
+
+    # Older codes omit newer optional controls and custom colors.
+    def optional_value(section, key):
+        return section[key] if key in section else no_update
+
+    group_colors_out = settings.get("group_colors", no_update)
+    if group_colors_out == {} and "group_colors" not in decoded_settings:
+        group_colors_out = no_update
+
+    return [
+        participant_selection_out,
+        grammar_items_out,
+        settings["plot_type"],
+        item_settings["group_by"],
+        item_settings["sort_by"],
+        item_settings["plot_mode"],
+        umap_settings["n_neighbors"],
+        umap_settings["min_dist"],
+        umap_settings["distance_metric"],
+        umap_settings["standardize"],
+        switch_out,
+        settings["use_imputed"],
+        optional_value(item_settings, "use_perceptual_scale"),
+        optional_value(umap_settings, "color_by"),
+        optional_value(umap_settings, "size_by_purity"),
+        optional_value(umap_settings, "densmap"),
+        optional_value(umap_settings, "dens_lambda"),
+        optional_value(umap_settings, "three_d"),
+        optional_value(umap_settings, "four_d"),
+        optional_value(umap_settings, "kde_contours"),
+        optional_value(umap_settings, "group_comparison_average_range"),
+        regional_mapping if regional_mapping != bool(current_regional_mapping) else no_update,
+        include_ai if include_ai != bool(current_include_ai) else no_update,
+        notification,
+        "",
+        None if same_switch else items,
+        pending_participants_out,
+        group_colors_out,
+    ]
 
 # Settings persistence callbacks
 @callback(
@@ -4046,16 +4149,25 @@ def handle_umap_completion(new_figure, figure_state):
 # Callback to toggle between UMAP and RF plot views
 @callback(
     [Output('umap-plot-container', 'style'),
-     Output('rf-plot-container', 'style')],
+     Output('rf-plot-container', 'style'),
+     Output('umap-purity-container', 'style')],
     Input('umap-view-toggle', 'value'),
     prevent_initial_call=True
 )
 def toggle_umap_rf_view(selected_view):
-    """Show/hide UMAP or RF plot based on toggle selection"""
+    """Show the selected participant-similarity view."""
     if selected_view == 'umap-plot':
-        return {"display": "block"}, {"display": "none"}
-    else:  # rf-plot
-        return {"display": "none"}, {"display": "block", "height": "calc(100vh - 220px)", "overflow-y": "auto"}
+        return UMAP_PLOT_STYLE, {"display": "none"}, {"display": "none"}
+    if selected_view == 'rf-plot':
+        return {"display": "none"}, {"display": "block", "height": "calc(100vh - 220px)", "overflow-y": "auto"}, {"display": "none"}
+    if selected_view == 'umap-purity':
+        return {"display": "none"}, {"display": "none"}, {
+            "display": "block",
+            "maxHeight": "calc(100vh - 205px)",
+            "overflowY": "auto",
+            "padding": "1rem",
+        }
+    return {"display": "none"}, {"display": "none"}, {"display": "none"}
 
 
 # Callback to toggle between Plot and Table sub-views within the Group Comparison view
@@ -4124,35 +4236,28 @@ def clear_rf_plot_loading(figure, notification):
      Output("notify-container", "children",allow_duplicate=True), 
      Output('umap-view-toggle', 'value', allow_duplicate=True),
      Output('grammar-analysis-tabs', 'value', allow_duplicate=True),  # Activate Plot View tab
-     Output('rf-oob-error-display', 'children'),
-     Output('rf-confusion-matrix-display', 'children'),
      Output('rf-top-features-display', 'children'),
-     Output('rf-f1-scores-display', 'children'),
      Output('rf-table-plot-toggle', 'value')],
     Input('render-rf-plot','n_clicks'),
-    [State('UMAPGroupsForRF','data'),
-    State('UMAPitems','data'),
+    [State('UMAPitems','data'),
     State('UMAPgroup','data'),
     State('RF_avg_range','value'),
     State('UMAPfig','figure'),
     State('UMAPparticipants','data'),
     State('umap-render-settings', 'data'),  # Use stored settings instead of UI state
-    State('rf-use-zscores','checked'),
     State('use-imputed-data-switch', 'checked'),
     State('include-ai-param', 'data'),
-    State('rf-ordering-method', 'value'),  # Variable ordering method
     State('use-perceptual-scale-switch', 'checked'),  # Perceptual scale
     State('umap-color-dropdown', 'value'),
     State('informants-store', 'data')],
     prevent_initial_call=True
 )
-def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants,render_settings,use_zscores,user_imputed_switch,include_ai,ordering_method,use_perceptual_scale,umap_color_by=None,informants_data=None):
+def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render_settings,user_imputed_switch,include_ai,use_perceptual_scale,umap_color_by=None,informants_data=None):
     # Set default value for split_by_variety since checkbox was removed
     split_by_variety = False
     
     # Extract settings from the stored UMAP render settings
     pairs = render_settings.get('pairs', False)
-    rf_use_imputed = render_settings.get('use_imputed', True)
     use_perceptual_scale = use_perceptual_scale or False
     
     button_clicked = ctx.triggered_id
@@ -4181,9 +4286,6 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
                         else:
                             visible_participant_ids.append(trace_ids)
         
-        # Use items from UMAP render (stored), not current tree selection
-        items = items  # Already comes from UMAPitems State
-        
         # Check if exactly 1 group is selected
         if(UMAPgroup==1):
             notification = dmc.Notification(
@@ -4196,7 +4298,7 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
                     autoClose=5000,
                     position="top-right"
             )
-            return no_update, False, False, False, notification, no_update, no_update, no_update, no_update, no_update, no_update, no_update
+            return no_update, False, False, False, notification, no_update, no_update, no_update, no_update
         df = pd.DataFrame(groups['dataframe'])
         if("id" in df.columns):
             # rename column id to ids
@@ -4220,13 +4322,8 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
                 autoClose=5000,
                 position="top-right"
             )
-            return no_update, False, False, False, notification, no_update, no_update, no_update, no_update, no_update, no_update, no_update
+            return no_update, False, False, False, notification, no_update, no_update, no_update, no_update
 
-        #data = retrieve_data
-        # retrieve grammar data, add items from session cache
-        # separate item columns (session cache) and informat columns
-        # pass this to trainRF
-        # based on trainRF, get plots
         groupcol = df
         group_colors = None
         if UMAPgroup == 0:
@@ -4251,7 +4348,6 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
         else:
             groupcol['group'] = groupcol['symbol'] # group by color
 
-        # Show notification with imputed data info
         notification = dmc.Notification(
             id="my-notification",
             title="Info",
@@ -4280,14 +4376,9 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
             )
             notification = [notification, flagged_notification]
         
-        # --- Dispatch to ordering method ---
-        use_kw = (ordering_method != 'rf')  # default to KW if unset
-        # KW should follow the user switch, while RF keeps using imputed data.
-        data_use_imputed = user_imputed_switch if use_kw else rf_use_imputed
-
         # Use lazy data loading for better performance
         data = retrieve_data.getGrammarData(
-            imputed=data_use_imputed,
+            imputed=user_imputed_switch,
             participants=df['ids'],
             columns=items,
             pairs=pairs,
@@ -4303,237 +4394,11 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
         else:
             effective_value_range = value_range
 
-        if use_kw:
-            importanceRatings = computeKruskalWallisOrdering(items, data, datacols=items, groupcol=groupcol, pairs=pairs)
-            rf = None
-        else:
-            rf, importanceRatings = trainRF(items, data, datacols=items, groupcol=groupcol, pairs=pairs, use_zscores=use_zscores)
-
-        # --- Extract RF metrics for table view ---
-        # OOB error
-        oob_score = rf.oob_score_ if (rf is not None and hasattr(rf, 'oob_score_')) else None
-        oob_error = 1.0 - oob_score if oob_score is not None else None
-
-        # OOB confusion matrix - need to reconstruct y_true from groupcol merged with data
-        oob_decision = rf.oob_decision_function_ if (rf is not None and hasattr(rf, 'oob_decision_function_')) else None
-        classes = rf.classes_ if rf is not None else np.array([])
-        # Reconstruct y_true by merging data with groupcol the same way trainRF does
-        data_with_groups = pd.merge(data, groupcol, left_on='InformantID', right_on='ids')
-        y_true = data_with_groups['group']
-        if oob_decision is not None:
-            y_pred_oob = classes[np.argmax(oob_decision, axis=1)]
-            cm = confusion_matrix(y_true, y_pred_oob, labels=classes)
-            cm_df = pd.DataFrame(cm, index=[f"True: {c}" for c in classes], columns=[f"Pred: {c}" for c in classes])
-        else:
-            cm_df = pd.DataFrame()
-            y_pred_oob = None
-
-        # Calculate F1 scores per class
-        f1_scores_dict = {}
-        if y_pred_oob is not None:
-            f1_per_class = f1_score(y_true, y_pred_oob, labels=classes, average=None, zero_division=0)
-            for i, cls in enumerate(classes):
-                f1_scores_dict[cls] = f1_per_class[i]
-        f1_df = pd.DataFrame(list(f1_scores_dict.items()), columns=['Variety', 'F1 Score'])
-        f1_df['F1 Score'] = pd.to_numeric(f1_df['F1 Score'], errors='coerce').round(4)
-        f1_df = f1_df.sort_values('F1 Score', ascending=False).reset_index(drop=True)
-
-        # Build imputed-data note when user switch is off but RF uses imputed data
-        imputed_note = dmc.Alert(
-            "UMAP and the Random Forest model always use imputed data (they cannot handle missing values). "
-            "All other charts and tables use unimputed data unless you select otherwise in the advanced options.",
-            title="Data source",
-            color="blue",
-            icon=DashIconify(icon="tabler:info-circle", width=18),
-            mb="sm",
-        )
-
-        # Build OOB error display
-        if use_kw:
-            kw_data_type = "imputed" if data_use_imputed else "raw (non-imputed)"
-            kw_note = dmc.Alert(
-                "Variables are ordered by Kruskal-Wallis ε² effect size (rank-based, no metric assumption). "
-                "ε² = H / (n − 1) where H is the Kruskal-Wallis statistic and n is the total sample size. "
-                f"Values range from 0 (no between-group variance) to 1 (all variance explained by group). Data source: {kw_data_type}.",
-                title="Kruskal-Wallis ε² ordering",
-                color="blue",
-                icon=DashIconify(icon="tabler:info-circle", width=18),
-                mb="sm",
-            )
-            oob_children = dmc.Stack(gap="xs", children=[kw_note])
-        elif oob_score is not None:
-            rf_note = dmc.Alert(
-                f"A Random Forest classifier ({rf.n_estimators} trees, balanced class weights) was trained on the "
-                f"{len(importanceRatings)} selected grammar items to predict group membership. "
-                "Variables are ordered by mean decrease in Gini impurity (Gini Importance): Higher values indicate "
-                "items that contribute more to separating the groups. "
-                "OOB Accuracy is estimated on out-of-bag samples (held-out from each tree).",
-                title="Random Forest ordering",
-                color="blue",
-                icon=DashIconify(icon="tabler:info-circle", width=18),
-                mb="sm",
-            )
-            oob_items = [imputed_note, rf_note]
-            oob_items.extend([
-                dmc.Group([
-                    dmc.Text("OOB Accuracy:", size="sm", fw=600),
-                    dmc.Badge(f"{oob_score:.4f} ({oob_score*100:.1f}%)", color="green" if oob_score > 0.5 else "orange", variant="light", size="lg"),
-                ], gap="sm"),
-                dmc.Group([
-                    dmc.Text("OOB Error Rate:", size="sm", fw=600),
-                    dmc.Badge(f"{oob_error:.4f} ({oob_error*100:.1f}%)", color="red" if oob_error > 0.5 else "blue", variant="light", size="lg"),
-                ], gap="sm"),
-                dmc.Group([
-                    dmc.Text("Number of trees:", size="sm"),
-                    dmc.Text(f"{rf.n_estimators}", size="sm", fw=600),
-                ], gap="sm"),
-                dmc.Group([
-                    dmc.Text("Number of classes:", size="sm"),
-                    dmc.Text(f"{len(classes)}", size="sm", fw=600),
-                ], gap="sm"),
-                dmc.Group([
-                    dmc.Text("Number of features:", size="sm"),
-                    dmc.Text(f"{len(importanceRatings)}", size="sm", fw=600),
-                ], gap="sm"),
-                dmc.Group([
-                    dmc.Text("Total samples:", size="sm"),
-                    dmc.Text(f"{len(y_true)}", size="sm", fw=600),
-                ], gap="sm"),
-            ])
-            oob_children = dmc.Stack(gap="xs", children=oob_items)
-        else:
-            oob_children = dmc.Text("OOB score not available.", size="sm", c="dimmed")
-
-        # Build confusion matrix display
-        if use_kw:
-            cm_children = dmc.Text("Not applicable for Kruskal-Wallis ε² ordering (no classifier trained).", size="sm", c="dimmed")
-        elif not cm_df.empty:
-            # Pre-compute background colors for off-diagonal cells
-            cm_values_arr = cm.copy().astype(float)
-            np.fill_diagonal(cm_values_arr, 0)
-            max_off_diag = cm_values_arr.max() if cm_values_arr.max() > 0 else 1
-
-            # Pre-compute color map: bg_colors[ri][ci] = color string or None
-            n_classes = len(cm_df)
-            bg_colors = {}
-            for ri in range(n_classes):
-                for ci in range(n_classes):
-                    if ri != ci:
-                        val = cm_values_arr[ri, ci]
-                        if val > 0:
-                            intensity = min(val / max_off_diag, 1.0)
-                            r = 255
-                            g = int(255 * (1 - intensity * 0.6))
-                            b = int(255 * (1 - intensity * 0.6))
-                            bg_colors[(ri, ci)] = f"rgb({r},{g},{b})"
-
-            cm_row_data = []
-            for ri, (idx, row) in enumerate(cm_df.iterrows()):
-                row_dict = {"Actual \\ Predicted": str(idx), "_row_index": ri}
-                for ci, (col, val) in enumerate(row.items()):
-                    row_dict[col] = int(val)
-                cm_row_data.append(row_dict)
-
-            # Build column defs with pre-computed style conditions per cell
-            cm_col_defs = [{"field": "Actual \\ Predicted", "headerName": "Actual \\ Predicted", "pinned": "left", "width": 160,
-                            "cellStyle": {"fontWeight": "bold", "backgroundColor": "#f8f9fa"}}]
-            for ci, col in enumerate(cm_df.columns):
-                style_conditions = [
-                    # Diagonal: bold, subtle green background for correct predictions
-                    {"condition": f"params.data._row_index === {ci}",
-                     "style": {"textAlign": "center", "fontWeight": "bold", "backgroundColor": "#e8f5e9"}},
-                ]
-                # Off-diagonal: color by misclassification intensity (red scale)
-                for ri in range(n_classes):
-                    if ri != ci and (ri, ci) in bg_colors:
-                        style_conditions.append({
-                            "condition": f"params.data._row_index === {ri}",
-                            "style": {"textAlign": "center", "backgroundColor": bg_colors[(ri, ci)]}
-                        })
-
-                cm_col_defs.append({
-                    "field": col, "headerName": col, "width": 120,
-                    "cellStyle": {
-                        "styleConditions": style_conditions,
-                        "defaultStyle": {"textAlign": "center"}
-                    },
-                })
-
-            cm_children = dmc.Stack(gap="xs", children=[
-                dmc.Group([
-                    dmc.Button(
-                        "Download CSV",
-                        id="download-rf-cm-button",
-                        size="xs",
-                        variant="light",
-                        leftSection=DashIconify(icon="tabler:download", width=14)
-                    ),
-                ], justify="flex-end", mb="xs"),
-                dag.AgGrid(
-                    id="rf-confusion-matrix-grid",
-                    rowData=cm_row_data,
-                    columnDefs=cm_col_defs,
-                    defaultColDef={"sortable": False, "resizable": True},
-                    className="ag-theme-quartz compact",
-                    style={"height": "calc(100vh - 370px)", "width": "100%"},
-                    dashGridOptions={"domLayout": "autoHeight", "suppressMenuHide": True},
-                ),
-            ])
-        else:
-            cm_children = dmc.Text("Confusion matrix not available.", size="sm", c="dimmed")
-
-        # Build F1 scores display
-        if use_kw:
-            f1_children = dmc.Text("Not applicable for Kruskal-Wallis ε² ordering (no classifier trained).", size="sm", c="dimmed")
-        elif not f1_df.empty:
-            f1_col_defs = [
-                {"field": "Variety", "headerName": "Variety", "width": 180, "pinned": "left", "sortable": True},
-                {"field": "F1 Score", "headerName": "F1 Score", "width": 120, "sortable": True,
-                 "cellStyle": {"textAlign": "center"}},
-            ]
-            f1_children = dmc.Stack(gap="xs", children=[
-                dmc.Group([
-                    dmc.Text(f"F1 scores for {len(f1_df)} classes.", size="xs", c="dimmed"),
-                    dmc.Button(
-                        "Download CSV",
-                        id="download-rf-f1-button",
-                        size="xs",
-                        variant="light",
-                        leftSection=DashIconify(icon="tabler:download", width=14)
-                    ),
-                ], justify="space-between"),
-                dag.AgGrid(
-                    id="rf-f1-scores-grid",
-                    rowData=f1_df.to_dict('records'),
-                    columnDefs=f1_col_defs,
-                    defaultColDef={"sortable": True, "resizable": True},
-                    className="ag-theme-quartz compact",
-                    style={"height": f"{min(60 + len(f1_df) * 42, 400)}px", "width": "100%"},
-                    dashGridOptions={"suppressMenuHide": True},
-                ),
-            ])
-        else:
-            f1_children = dmc.Text("F1 scores not available.", size="sm", c="dimmed")
-
-        # Build data source badge - removed, info is in the RF performance note
-
-        # Fetch data for table per-group means based on user switch (may differ from RF training data)
-        table_data = retrieve_data.getGrammarData(imputed=user_imputed_switch, participants=groupcol['ids'], columns=items, pairs=pairs, include_ai=include_ai)
-
-        # Apply perceptual scale to table data if requested
-        if use_perceptual_scale and not pairs:
-            from pages.data.grammarFunctions import apply_perceptual_scale
-            table_data = apply_perceptual_scale(table_data, list(items) if items else [])
-
+        importanceRatings = computeKruskalWallisOrdering(items, data, datacols=items, groupcol=groupcol, pairs=pairs)
         columns = importanceRatings['item'].to_list()
+        table_data = data.merge(groupcol, left_on='InformantID', right_on="ids", how="left")
         table_data[columns] = table_data[columns].apply(pd.to_numeric, errors='coerce')
-        table_data = table_data.merge(groupcol, left_on='InformantID', right_on="ids", how="left")
-        plotList = []
-        df = table_data.copy(deep=True)
-        df = df.melt(id_vars=['group'],value_vars=columns,var_name='item')
-        # Replace polars groupby with pandas groupby:
-        df = table_data.copy()
-        df = df.melt(id_vars=['group'], value_vars=columns, var_name='item')
+        df = table_data.melt(id_vars=['group'], value_vars=columns, var_name='item')
         plotDF = (
             df.groupby(['group', 'item'], observed=True)
             .agg(count=('value', 'count'), mean=('value', 'mean'), std=('value', 'std'))
@@ -4585,7 +4450,7 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
                 else:
                     top_pivot[col] = top_pivot[col].round(2)
         # Rename 'item' to 'Item Code' and 'importance' to method-appropriate label
-        importance_label = "Kruskal-Wallis ε²" if use_kw else "Gini Importance"
+        importance_label = "Kruskal-Wallis ε²"
         top_pivot = top_pivot.rename(columns={'item': 'Item Code', 'importance': importance_label})
         # Reorder columns: Rank, Item Code, Feature, eWAVE, Feature Group, Sentence, importance, then group means, then counts
         priority_cols = ['Rank', 'Item Code', 'Feature', 'eWAVE', 'Feature Group', 'Sentence', importance_label]
@@ -4613,7 +4478,7 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
             elif col_str == 'Sentence':
                 col_def['minWidth'] = 200
                 col_def['flex'] = 2
-            elif col_str in ('Gini Importance', 'Kruskal-Wallis ε²'):
+            elif col_str == importance_label:
                 col_def['width'] = 160
             elif '(n)' in col_str:
                 col_def['width'] = 90
@@ -4621,10 +4486,10 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
                 col_def['width'] = 110
             top_col_defs.append(col_def)
 
-        sort_label = "Kruskal-Wallis ε²" if use_kw else "Gini importance"
+        data_source = "imputed" if user_imputed_switch else "raw"
         top_features_children = dmc.Stack(gap="xs", children=[
             dmc.Group([
-                dmc.Text(f"Showing all {n_top} features, sorted by {sort_label}.", size="xs", c="dimmed"),
+                dmc.Text(f"{n_top} items ranked by {importance_label} ({data_source} data).", size="xs", c="dimmed"),
                 dmc.Button(
                     "Download CSV",
                     id="download-rf-features-button",
@@ -4646,18 +4511,16 @@ def renderRFPlot(BTN,groups,items,UMAPgroup,value_range,figure,umap_participants
         ])
 
         # to do: merge meta info here for hoverinfo in plot
-        importance_trace_label = "Kruskal-Wallis ε²" if use_kw else "RF importance"
         RFPlot = get_cached_rf_plot(
             plotDF,
             importanceRatings,
             effective_value_range,
             pairs=pairs,
             split_by_variety=split_by_variety,
-            importance_label=importance_trace_label,
             group_colors=group_colors,
         )
-        return RFPlot, False, False, False, notification, 'rf-plot', "plot-view", oob_children, cm_children, top_features_children, f1_children, "plot-view"
-    return no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update, no_update
+        return RFPlot, False, False, False, notification, 'rf-plot', "plot-view", top_features_children, "plot-view"
+    return (no_update,) * 9
 
 # apply filter to participant selection tree
 @callback(
@@ -4844,6 +4707,14 @@ def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imput
             )
             return no_update, False, False, notification, no_update, no_update, no_update
 
+        if plot_mode == "twin_means" and pairs:
+            notification = dmc.Notification(
+                id="my-notification", title="Individual Ratings Required",
+                message="Mean (written-spoken comparison) requires item differences to be disabled.",
+                color="orange", action="show", autoClose=5000, position="top-right",
+            )
+            return no_update, False, False, notification, no_update, no_update, no_update
+
         # Flagged items check
         flagged_set = FLAGGED_ITEMS_PAIRS if pairs else FLAGGED_ITEMS_SINGLE
         flagged_in_selection = sorted(set(items or []) & flagged_set)
@@ -4902,8 +4773,8 @@ def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imput
         # Check if split_by_variety mode is selected
         split_by_variety = (plot_mode == "split_by_variety")
         itemPlot = getItemPlot(informants, items,groupby=groupby,sortby=sortby,pairs=pairs,use_imputed=use_imputed,plot_mode=plot_mode,split_by_variety=split_by_variety,regional_mapping=regional_mapping,include_ai=include_ai,use_perceptual_scale=use_perceptual_scale)
-        if plot_mode in ("normal", "split_by_variety", "informant_boxplot"):
-            itemPlot = tag_group_colors(itemPlot, groupby)
+        if plot_mode in ("normal", "split_by_variety", "twin_means", "informant_boxplot"):
+            itemPlot = tag_group_colors(itemPlot, groupby, use_legendgroup=plot_mode == "twin_means")
         
         # Store settings used to generate this plot for download
         plot_settings = {
@@ -4916,6 +4787,7 @@ def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imput
             "use_imputed": use_imputed,
             "regional_mapping": regional_mapping,
             "include_ai": include_ai,
+            "use_perceptual_scale": use_perceptual_scale,
         }
         return itemPlot, no_update, no_update, notification, "plot-view", plot_settings, False
     return no_update, no_update, no_update, no_update, no_update, no_update, no_update
@@ -4973,7 +4845,8 @@ def toggle_umap_coordinates_download_button(fig):
      State("umap-3d-checkbox", "checked"),
      State("england-mapping-param", "data"),
      State("include-ai-param", "data"),
-     State("umap-4d-checkbox", "checked")],
+     State("umap-4d-checkbox", "checked"),
+     State("umap-color-dropdown", "value")],
     prevent_initial_call=True
 )
 def download_umap_coordinates(
@@ -4992,6 +4865,7 @@ def download_umap_coordinates(
     regional_mapping,
     include_ai,
     umap_4d,
+    color_by="Variety",
 ):
     """Download the exact coordinate payload currently passed to the UMAP Plotly figure.
 
@@ -5052,6 +4926,10 @@ def download_umap_coordinates(
             lg = t.get('legendgroup') or t.get('name')
             subplot2_by_legendgroup[lg] = t
 
+    purity_field = _purity_field(color_by)
+    figure_meta = figure.get('layout', {}).get('meta') or {}
+    purity = figure_meta.get('neighbourhood_purity', {}).get(purity_field)
+    purity_points = purity['participants'] if purity else {}
     rows = []
     for trace in figure.get('data', []):
         trace_type = trace.get('type')
@@ -5095,6 +4973,9 @@ def download_umap_coordinates(
                 'id': ids[idx] if idx < len(ids) else None,
                 'text': texts[idx] if idx < len(texts) else None,
             }
+            group, score = purity_points.get(str(row['id']), (None, None))
+            row.update(neighbourhood_purity=score, purity_group=group,
+                       purity_group_label=purity_field if purity else None, purity_k=purity['k'] if purity else None)
 
             # Preserve point-level visibility context without filtering anything out.
             if len(opacity_vals) == 1 and n_points > 1:
@@ -5162,6 +5043,8 @@ DensMAP Lambda: {dens_lambda if densemap else "n/a"}
 Item Pairs Mode: {"Enabled (spoken-written difference)" if pairs else "Disabled (raw ratings)"}
 Regional Mapping: {"Enabled (England split into North/South)" if regional_mapping else "Disabled"}
 Include AI Participants: {"Enabled" if include_ai else "Disabled"}
+Neighbourhood purity group label: {purity_field if purity else "unavailable (render plot again)"}
+Neighbourhood purity k (labelled neighbours): {purity['k'] if purity else "unavailable"}
 
 Data Selection:
 ---------------
@@ -5217,6 +5100,7 @@ def download_item_plot_data(n_clicks, settings):
     use_imputed = settings['use_imputed']
     regional_mapping = settings.get('regional_mapping', False)
     include_ai = settings.get('include_ai', False)
+    use_perceptual_scale = settings.get('use_perceptual_scale', False) and not pairs
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -5273,6 +5157,8 @@ def download_item_plot_data(n_clicks, settings):
         )
         if data.empty:
             return no_update
+        if use_perceptual_scale:
+            data = gf.apply_perceptual_scale(data, items)
 
         if groupby == "variety":
             data['group'] = data['MainVariety']
@@ -5301,6 +5187,9 @@ def download_item_plot_data(n_clicks, settings):
         if pairs:
             plf = plf.with_columns((plf['mean'] - plf['ci_margin']).clip(-5, None).alias('lower_ci'))
             plf = plf.with_columns((plf['mean'] + plf['ci_margin']).clip(None, 5).alias('upper_ci'))
+        elif use_perceptual_scale:
+            plf = plf.with_columns((plf['mean'] - plf['ci_margin']).clip(0, None).alias('lower_ci'))
+            plf = plf.with_columns((plf['mean'] + plf['ci_margin']).clip(None, 100).alias('upper_ci'))
         else:
             plf = plf.with_columns((plf['mean'] - plf['ci_margin']).clip(0, None).alias('lower_ci'))
             plf = plf.with_columns((plf['mean'] + plf['ci_margin']).clip(None, 5).alias('upper_ci'))
@@ -5333,6 +5222,7 @@ Group By: {groupby}
 Sort By: {sortby}
 Item Pairs Mode: {"Yes (spoken-written difference)" if pairs else "No (raw ratings)"}
 Imputed Data: {"Yes" if use_imputed else "No"}
+Perceptual Scale: {"Yes" if use_perceptual_scale else "No"}
 Regional Mapping: {"Enabled (England split into North/South)" if regional_mapping else "Disabled"}
 
 Data Selection:
@@ -5605,40 +5495,10 @@ clientside_callback(
     prevent_initial_call=True
 )
 
-# Clientside callback to download confusion matrix CSV
-clientside_callback(
-    """
-    function(n_clicks) {
-        if (!n_clicks) {
-            return window.dash_clientside.no_update;
-        }
-        const api = window.dash_ag_grid && window.dash_ag_grid.getApi('rf-confusion-matrix-grid');
-        if (!api) {
-            return window.dash_clientside.no_update;
-        }
-        const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-        // Exclude internal columns (_row_index, _bg_*)
-        const exportCols = api.getColumns()
-            .map(function(c) { return c.getColId(); })
-            .filter(function(id) { return id.indexOf('_') !== 0; });
-        api.exportDataAsCsv({
-            fileName: 'rf_confusion_matrix_' + timestamp + '.csv',
-            onlySelected: false,
-            allColumns: false,
-            columnKeys: exportCols,
-        });
-        return window.dash_clientside.no_update;
-    }
-    """,
-    Output("download-rf-cm-button", "n_clicks"),
-    Input("download-rf-cm-button", "n_clicks"),
-    prevent_initial_call=True
-)
-
 # Clientside callback to download top features CSV
 clientside_callback(
     """
-    function(n_clicks, orderingMethod) {
+    function(n_clicks) {
         if (!n_clicks) {
             return window.dash_clientside.no_update;
         }
@@ -5647,9 +5507,8 @@ clientside_callback(
             return window.dash_clientside.no_update;
         }
         const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-        const prefix = (orderingMethod === 'kw') ? 'kw_epsilon2_' : 'rf_gini_';
         api.exportDataAsCsv({
-            fileName: prefix + 'top_items_' + timestamp + '.csv',
+            fileName: 'kw_epsilon2_top_items_' + timestamp + '.csv',
             onlySelected: false,
             allColumns: true,
         });
@@ -5658,32 +5517,6 @@ clientside_callback(
     """,
     Output("download-rf-features-button", "n_clicks"),
     Input("download-rf-features-button", "n_clicks"),
-    State("rf-ordering-method", "value"),
-    prevent_initial_call=True
-)
-
-# Clientside callback to download F1 scores CSV
-clientside_callback(
-    """
-    function(n_clicks) {
-        if (!n_clicks) {
-            return window.dash_clientside.no_update;
-        }
-        const api = window.dash_ag_grid && window.dash_ag_grid.getApi('rf-f1-scores-grid');
-        if (!api) {
-            return window.dash_clientside.no_update;
-        }
-        const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-        api.exportDataAsCsv({
-            fileName: 'rf_f1_scores_' + timestamp + '.csv',
-            onlySelected: false,
-            allColumns: true,
-        });
-        return window.dash_clientside.no_update;
-    }
-    """,
-    Output("download-rf-f1-button", "n_clicks"),
-    Input("download-rf-f1-button", "n_clicks"),
     prevent_initial_call=True
 )
 
@@ -5756,7 +5589,7 @@ def generate_umap_plots_for_all_presets(grammarData, GrammarItemsCols, Informant
         regional_suffix = "_regional" if regional_mapping else ""
         preset_filename = f"umap_{participants_hash}_{items_hash}_{n_neighbours}_{min_dist}{regional_suffix}.pkl"
         filename = os.path.join(output_dir, preset_filename)
-        fig, _metrics = getUMAPplot(
+        fig, metrics = getUMAPplot(
             grammarData=grammarData,
             GrammarItemsCols=GrammarItemsCols,
             informants=Informants,
@@ -5769,7 +5602,7 @@ def generate_umap_plots_for_all_presets(grammarData, GrammarItemsCols, Informant
        
 
         with open(filename, "wb") as f:
-            pickle.dump(fig, f)
+            pickle.dump((fig, metrics), f)
         print(f"Saved: {filename}")
 
 # Example usage:
@@ -6140,13 +5973,15 @@ def update_grammar_items_tree(type_switch_checked, pending_items):
      Output('participantsTree', 'data'),
      Output('participantsTree', 'checked', allow_duplicate=True),
      Output('regional-mapping-switch', 'checked'),
-     Output('include-ai-switch', 'checked')],
+     Output('include-ai-switch', 'checked'),
+     Output('restore-participants-pending', 'data', allow_duplicate=True)],
     [Input('url', 'search'),
      Input('regional-mapping-switch', 'checked'),
      Input('include-ai-switch', 'checked')],
+    State('restore-participants-pending', 'data'),
     prevent_initial_call='initial_duplicate'
 )
-def update_regional_mapping(search, switch_checked, ai_switch_checked):
+def update_regional_mapping(search, switch_checked, ai_switch_checked, pending_participants):
     """
     Update regional mapping and AI inclusion based on URL parameters or switch toggles.
     Also reload informants data and rebuild participant tree.
@@ -6191,4 +6026,14 @@ def update_regional_mapping(search, switch_checked, ai_switch_checked):
     tree_data = drawParticipantsTree(informants)
     
     # Clear checked items when settings change to force user to reselect
-    return regional_mapping, include_ai, informants.to_dict("records"), tree_data, [], regional_mapping, include_ai
+    checked_participants = pending_participants if pending_participants is not None else []
+    return (
+        regional_mapping,
+        include_ai,
+        informants.to_dict("records"),
+        tree_data,
+        checked_participants,
+        regional_mapping,
+        include_ai,
+        None,
+    )

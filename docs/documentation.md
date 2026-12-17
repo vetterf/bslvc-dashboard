@@ -83,8 +83,7 @@ Below is a description of all major buttons and UI elements in the Grammar Analy
 
 The main content in the middle of the dashboard contains multiple tabs.
 
-- **Plot View**: Shows either the dimensionality reduction plot and the group comparison plot, or item ratings plot.
-Note: The group comparison plot uses the same settings that were used for the dimensionality reduction. Any changes that have been applied to the settings in the UI are not taken into account. This is to ensure that the group comparison is linked to the dimensionality reduction plot.
+- **Plot View**: Shows the selected grammar visualization. In Participant Similarity mode, switch between the participant similarity plot, group comparison, and neighbourhood purity views. Group Comparison uses the same settings as the UMAP rendering.
 - **Sociodemographic Details**: Displays participant information and summary plots. These plots update automatically upon changing settings in the UI.
 - **Grammar Items**: Shows a table of all grammar items and metadata. This table supports dynamic filtering, and can also be used for modifying the selected items in the grammar items tree.
 
@@ -126,7 +125,7 @@ Hovering over data points in plots displays an overlay with additional informati
 #### Analysis Type Selector
 This switch controls the analysis mode. Users can choose between "Participant Similarity" and "Item Ratings" plots. 
 
-In the mode **"Participant Similarity"**, the dashboard applies dimensionality reduction to the selected data using Uniform Manifold Approximation and Projection (UMAP; https://umap-learn.readthedocs.io/en/latest/). This mode is most meaningful when working with a large number of participants and variables as the dimensionality reduction reveals how similar speakers are based on many features at once. What the UMAP plot cannot show, however, is *which* variables drive that similarity. The **Group Comparison** function addresses this: it takes the groups (varieties or custom groups) as the outcome variable and ranks all features by how strongly they differentiate between groups (using either a Random Forest (Gini importance) or a Kruskal-Wallis test) so the most discriminating variables appear on the left and the least discriminating on the right. This provides a quick first overview before moving to more rigorous statistical modelling. Users can compare groups by selectively hiding varieties or by using the lasso tool to create custom groups. For detailed instructions, see [custom group comparison](#custom-group-comparison).
+In **Participant Similarity** mode, the dashboard uses [UMAP](https://umap-learn.readthedocs.io/en/latest/) to show similarities across many items at once. The available views include the participant similarity plot, **Group Comparison**, which ranks items by Kruskal-Wallis ε², and **Neighbourhood Purity**, which summarizes label patterns among participants' nearest neighbours. Users can compare groups by selectively hiding varieties or by using the lasso tool to create custom groups. For detailed instructions, see [custom group comparison](#custom-group-comparison).
 
 Hovering over a participant also shows their languages used at home and their mother's and father's native languages. Missing language information is shown as "Not available". These fields are included in UMAP coordinate exports.
 
@@ -150,14 +149,12 @@ The "Deselect Lasso Selection" and "Select Only Lasso Selection" buttons modify 
 - **Clear Groups**: Remove all defined groups.
 - **Select Only Lasso Selection**: Select only participants currently selected via lasso tool.
 - **Deselect Lasso Selection**: Deselect participants selected via lasso tool.
-- **Compare Selected Groups**: Run a statistical group comparison. The ordering method (**Kruskal-Wallis ε²** (default) or **Random Forest**) can be selected using the segmented control above this button. Both methods rank features by how strongly they differentiate between groups, placing the most discriminating variables on the left and the least discriminating on the right. This is intended as a quick-and-dirty first look at group differences, not as a replacement for proper statistical modelling (e.g. mixed-effects models). The group comparison view provides a toggle between **Plot** and **Table** view. The plot view shows per-group mean ratings with confidence intervals and an overlaid importance trace whose legend label matches the selected ordering method. The table view contains three tabs:
-    - **Performance**: Describes the method used. For Kruskal-Wallis ε² this tab explains the effect size measure; for Random Forest it shows OOB accuracy and error rate, number of trees, classes, features, and samples.
-    - **Confusion Matrix (OOB Predictions)**: Available for Random Forest only. An interactive table with colour-coded cells (green for diagonal/correct, red-scaled for off-diagonal/misclassifications). Downloadable as CSV.
-    - **Top Items**: An interactive table listing all ranked features with their item code, feature description, eWAVE label, feature group, sentence, effect size or Gini importance, and per-group mean ratings. Downloadable as CSV.
-    - The **Performance** tab states which data source was used for the selected ordering method.
+- **Compare Selected Groups**: Rank items by **Kruskal-Wallis ε²** for an exploratory comparison. **Plot** shows per-group mean ratings with confidence intervals and an effect-size trace. **Table** lists all ranked items with metadata, effect sizes, per-group means and response counts. It also identifies the data source and supports CSV download.
 
 #### Participant Selection
 Participants can be selected via the participant tree, either by clicking the checkboxes in the tree, by using presets or by using the buttons. Additionally, users can use the "Advanced Filters" section to select participants based on their sociodemographic details. 
+
+Tree group labels show the selected and total counts (for example, `20/30`). Counts update in the browser as the selection changes.
 
 ![Participant tree](img/UI_participant_selection.png)
 
@@ -176,6 +173,7 @@ Participants can be selected via the participant tree, either by clicking the ch
         - Balanced: Select a gender-balanced sample across all varieties
         - Balanced per Variety: Select a gender-balanced sample within each variety
     - **Missing values**: Select participants with 0%, <5% or <10% of missing values
+    - **Modify current selection — Balance by variety**: Keep the same number of currently selected participants in each represented variety, matching the smallest selected variety. Larger varieties are sampled reproducibly; no previously unselected participants are added. The current regional mapping and AI settings apply.
 
 ![Participant quick selection](img/UI_participant_quick.png)
 
@@ -209,7 +207,7 @@ All grammar items can be selected in the grammar items tree. They are first grou
 
     - **Use item difference (spoken-written)**: Toggle to use difference between item pairs. Most items feature in the spoken and the written section of the BSLVC. These features are referred to as *twin items*. If this switch is set to true, the interface calculates the difference of the ratings for twin items (spoken - written) for each participant and uses this value for all subsequent plots. Naturally, items that feature only in the written section are excluded.
     - **Use perceptual scale**: The data are transformed from their ordinal values (0-5) to a perceptual scale: 0 (no-one) => 0%, 1 (few) => 11%, 2 (some) => 27%, 3 (many) => 67%, 4 (most) => 81%, 5 (everyone) => 100%. For a discussion and more information, see Sönning, Lukas. 2024. Ordinal response scales: Psychometric grounding for design and analysis. Research Methods in Applied Linguistics 3(3). 100156. https://doi.org/10.1016/j.rmal.2024.100156.
-    - **Use imputed data**: Toggle between imputed and raw data. UMAP always uses imputed data because it cannot handle missing values. In group comparison, **Random Forest** always uses imputed data, while **Kruskal-Wallis ε²** follows the switch and drops missing responses item-wise. See [Data Imputation](#data-imputation) for details on how the imputation is performed.
+    - **Use imputed data**: Toggle between imputed and raw data. UMAP always uses imputed data. Group comparison follows the switch and drops missing responses item-wise. See [Data Imputation](#data-imputation) for details.
     - **Toggle Written-Only**: Toggle items which feature only in the written section.
     - **Currency/Unit**: Toggle currency/unit items.
 
@@ -249,11 +247,20 @@ Changes are applied in the browser without recomputing the data. Custom colors a
 
 #### UMAP Quality Metrics
 
-After each UMAP render, three quality metrics are displayed below the plot. All values are between 0 and 1; higher is better. The metrics are computed using k = *n_neighbours* (the same value used for the UMAP embedding).
+After each UMAP render, two embedding quality metrics are displayed with the plot. Both values are between 0 and 1; higher is better. They are computed using k = *n_neighbours* (the same value used for the UMAP embedding).
 
 - **Trustworthiness**: Measures how many of each point's k nearest neighbours in the low-dimensional plot were also close in the original high-dimensional space. A low value indicates that the plot introduces false closeness — points that appear nearby were not actually similar.
 - **Continuity**: The complement of trustworthiness: measures how many true high-dimensional neighbours remain close in the plot. A low value indicates that genuinely similar participants have been pulled apart in the embedding.
 
+#### Neighbourhood Purity
+
+The **Neighbourhood Purity** view asks a different question: do participants with similar **usage estimates** share a group label? Each participant's purity is the share of their *k* nearest **other** participants with the same label. Neighbours are found in the original imputed rating space, not in the UMAP layout, using the same items, normalization and distance metric as the fit. Changing the embedding or hiding points does not change these neighbourhoods for a given input.
+
+- **Labels and k**: The label is `MainVariety` by default, including when points are coloured by gender. With Variety type colouring, the label is the recorded ENL/ESL/EFL type (including the corresponding AI types). Participants without an eligible label are excluded as both centres and neighbours, even if an unclear variety is displayed as “Other”. Of the *N* labelled participants, at least two are needed; *k* is the smaller of the UMAP neighbour setting and *N − 1*. If several profiles tie at the cutoff, the set of *k* neighbours is not unique.
+- **Mean and chance**: The global mean weights each labelled participant equally. For a group of size *n*, compare its mean to its chance level, *(n − 1)/(N − 1)*: the expected same-label share if labels were shuffled with group sizes unchanged. The difference is observed minus chance, in percentage points. Groups with fewer than *k + 1* participants are marked because they cannot fill all *k* neighbour slots with members of their own group.
+- **Neighbour composition**: Rows identify the participant's group; columns identify their neighbours' groups. Each row sums to 100% before rounding. Its diagonal is the group's mean purity; off-diagonal cells show which other groups contribute neighbours. Optional point sizing uses the participant's purity without changing coordinates or group colours; a score of 1 doubles the usual marker diameter, while 0 or a missing score leaves it unchanged.
+
+Purity is descriptive: a value near chance indicates little same-label enrichment at the chosen *k*, while a higher value indicates more. [Imputation](#data-imputation) uses variety (`MainVariety`) as one predictor, so imputed ratings can contribute to same-variety similarity. Purity does not explain the causes of the pattern or establish distinct classes of varieties.
 
 #### Item Plot Settings
 
@@ -261,8 +268,9 @@ After each UMAP render, three quality metrics are displayed below the plot. All 
 
 - **Plot mode**: Select plot type for visualizing grammar items:
 
-    - **Mean (95% CI)**: Plot mean values of features with confidence intervals
-    - **Mean (95% CI - split varieties)**: Plot mean values of features with confidence intervals. Each variety is represented separately on the y-axis. This helps to avoid overplotting, but also limits how many features and items can be displayed.
+    - **Mean (95% CI)**: Show group means and confidence intervals offset vertically around each item label to reduce overplotting.
+    - **Mean (95% CI - split varieties)**: Show means and confidence intervals on separate item-group rows. This limits how many items and groups can be displayed.
+    - **Mean (written-spoken comparison)**: Show written (`w`) and spoken (`s`) means on the same row for each selected twin pair. A dashed line connects them when the spoken mean is lower than the written mean; a solid line indicates a higher spoken mean. Equal means share a position, with the letters separated vertically. A selected item without a selected twin or a group without both ratings appears alone. No confidence intervals are shown. Disable item differences to use this view.
     - **Diverging stacked bars**: Show the distribution of ratings for each feature in a diverging stacked barchart. The white circle marks the 50th percentile of each bar's responses; hover over it to see the numerical median and response count. The horizontal axis represents response percentages, not rating values, so the circle's position is not the numerical median. With an even number of responses, the median is the average of the two middle ratings and can fall between categories. When the perceptual scale is enabled, the median is calculated after converting the individual ratings to percentages. Hiding ratings via the legend does not change the median or marker position, which always represent all responses.
     - **Informant mean of selected features (boxplot)**: Calculates a mean rating across all selected features for each participant and displays the distribution of these means in a boxplot.
     - **Correlation matrix**: Displays a correlation matrix showing the pairwise correlations between the selected features.
@@ -270,18 +278,12 @@ After each UMAP render, three quality metrics are displayed below the plot. All 
     - **Twin correlation**: Displays the spearman rank correlation for twin items per group. Only available if "Use item difference (spoken-written)" is enabled.
 
 - **Group by**: Select grouping variable (Variety, Variety type, Gender).
-- **Sort by**: Sort items by mean, standard deviation, or alphabetically.
+- **Sort by**: Sort items by mean, standard deviation, IQR, Kruskal-Wallis group effect, or alphabetically. In **Mean (written-spoken comparison)**, the spoken-minus-written difference is also available. It uses each selected item's twin even when that twin is not selected, and averages the group differences with equal weight. Only groups with ratings for both items contribute; items without a calculable difference appear at the bottom. Differences increase from bottom to top and use the selected rating scale.
 
 #### Group Comparison Settings
-This is only available if mode is set to "Participant Similarity". These functions can be used to filter out items that fall outside a certain rating range, or to apply standardization of the ratings before training the Random Forest.
+Group comparison is available in **Participant Similarity** mode. Items are ranked by the Kruskal-Wallis effect size ε² = H / (n − 1), where H is the rank-based test statistic and n is the number of observations used for the item. Higher values indicate greater differences in ranks between groups.
 
-![Group comparison settings](img/UI_UMAP_group_comparison_settings.png)
-
-- **Ordering method**: Segmented control to select the variable ranking method:
-    - **Kruskal-Wallis ε²** (default): Ranks items by the Kruskal-Wallis effect size ε² = H / (n − 1), where H is the Kruskal-Wallis test statistic and n is the total sample size. ε² ranges from 0 (no difference between groups) to 1 (all variance explained by group membership). This is a non-parametric rank-based test that makes no assumptions about the distribution of ratings and tests each item independently.
-    - **Random Forest**: Trains a Random Forest classifier (500 trees, balanced class weights) and ranks items by their mean decrease in Gini impurity. Provides additional outputs: OOB accuracy, confusion matrix, and per-class F1 scores.
-- **Filter by Average Rating**: Range slider to filter items by group average.
-- **Use Z-Scores**: Checkbox to standardize ratings (participant-wise) before training the Random Forest. Only relevant when Random Forest is selected.
+- **Filter by Average Rating**: Show only items for which all group means fall within the selected range.
 
 #### Advanced Actions
 
@@ -302,7 +304,8 @@ The data export section provides multiple options for exporting your selection:
 - **Export Distance Matrix** (visible only in Participant Similarity mode): Downloads a pairwise distance matrix using the same settings as the UMAP plot (distance metric, standardization, selected participants and items). Participant IDs are used as both row and column labels.
 - **Export UMAP Coordinates** (visible only in Participant Similarity mode): Downloads the exact coordinates currently passed to the Plotly UMAP figure as a ZIP archive containing:
     - `umap_coordinates_<timestamp>.csv`: Point-level coordinates and metadata, including hidden points. Coordinate columns are named `umap_dim1` and `umap_dim2` (standard 2D), `umap_dim1`–`umap_dim3` (3D mode), or `umap_dim1`–`umap_dim4` (4D mode). In 4D mode, dimensions 3 and 4 are retrieved from the paired subplot.
-    - `umap_coordinates_<timestamp>_log.txt`: Export metadata including timestamp, selections, UMAP settings, and the active normalization mode
+    - `neighbourhood_purity` gives each participant's score (blank if undefined); `purity_group`, `purity_group_label` and `purity_k` give their group, the label field used and the effective number of labelled neighbours.
+    - `umap_coordinates_<timestamp>_log.txt`: Export metadata including timestamp, selections, UMAP settings, normalization mode, and the purity label field and effective *k*.
     - The CSV includes visibility flags so hidden traces and zero-opacity points can be identified (`hidden_by_legend`, `hidden_by_opacity`)
 - **Download Aggregated Item Data** (visible only in Item Ratings mode): Downloads aggregated statistics for the currently displayed item plot as a ZIP archive containing:
   - `aggregated_data.csv`: Mean ratings, confidence intervals, standard deviations, medians, missing value counts, and participant counts for each item-group combination
@@ -313,8 +316,8 @@ The data export section provides multiple options for exporting your selection:
 
 ##### Settings
 
-- **Copy Settings**: Copy current settings to clipboard. This function converts the current settings into a base64 code and copies it to the clipboard. This code can be used to share settings with other users or save the settings in a text file for later use.
-- **Paste Settings**: Paste settings from clipboard. This button takes the base64 code created with the "Copy Settings" function to restore settings.
+- **Copy Settings**: Copy the participant and item selections, item and UMAP options (including Group Comparison settings), participant-source switches, and custom group colors to the clipboard as a base64-encoded JSON code. This code can be shared or saved in a text file for later use.
+- **Paste Settings**: Paste a code created with "Copy Settings" to restore its supported settings, including participant selections in a new browser session. Unknown settings are discarded and values no longer supported by the current interface fall back to safe defaults.
 - **Save Settings**: Save current settings locally. Helpful for temporarily saving the settings.
 - **Restore Settings**: Restore previously saved settings with the "Save Settings" function.
 
@@ -331,13 +334,13 @@ Custom group comparison allows you to compare groups of participants beyond the 
 3. Click "Add Group" to save the selected participants as a group
 ![Adding a group](img/UI_custom_groups_lasso_button.png)
 4. Repeat steps 2-3 to add additional groups (if desired)
-5. Click "Compare Selected Groups" to generate a group comparison (Kruskal-Wallis ε² by default, or Random Forest if selected in the ordering method control)
+5. Click "Compare Selected Groups" to rank items by Kruskal-Wallis ε².
 
 **Important notes:**
 
 - Custom groups override the default variety-based grouping
 - The comparison uses the same participants and selected items as the UMAP plot.
-- For imputation in group comparison: **Random Forest** always uses imputed data, while **Kruskal-Wallis ε²** follows the current switch setting.
+- Group comparison uses raw or imputed ratings according to the **Use imputed data** setting.
 - Use "Clear Groups" to reset and return to variety-based grouping
 - The "Deselect Lasso Selection" and "Select Only Lasso Selection" buttons can be used to refine your participant selection by excluding outliers visible in the UMAP plot
 
@@ -407,6 +410,7 @@ Generates the facet plot based on the current participant selection, item select
 #### Participant Selection
 
 Unlike the Grammar Analysis module, the participant tree for the Lexical module only goes down to **Main Variety → Gender → Year of data collection** — individual participants are not listed, since there are too many (>6000) for a fully nested tree to remain usable in the browser.
+The selected/total labels count participants within each selected year group, rather than counting year groups.
 
 ![Participant tree](img/UI_lexical_participant_selection.png)
 
@@ -416,6 +420,7 @@ Unlike the Grammar Analysis module, the participant tree for the Lexical module 
 #### Lexical Item Selection
 
 Lexical items are listed in a flat, alphabetically sorted tree (by the British/American label shown).
+The tree's group label shows the selected and total number of items.
 
 ![Lexical items tree](img/UI_lexical_item_selection.png)
 
@@ -490,18 +495,16 @@ The dashboard provides both imputed and raw (unimputed) data. The "Use imputed d
 |---|---|---|
 | **UMAP (Participant Similarity)** | Always **imputed** | UMAP cannot handle missing values. The switch is automatically forced on and disabled when in this mode. |
 | **Group Comparison (Kruskal-Wallis ε²)** | Respects user switch | Uses whichever state the switch is currently in (raw or imputed). Missing responses are dropped item-wise before each test. |
-| **Group Comparison (Random Forest model)** | Always **imputed** | scikit-learn's `RandomForestClassifier` cannot handle NaN values. If input contains missing values, rows are dropped before training. |
 | **Group Comparison (table means)** | Respects user switch | The per-group mean ratings and counts shown in the top features table use whichever data source the switch is set to. |
 | **Item Ratings plots** | Respects user switch | Works with both raw and imputed data. Raw data is the default. |
 | **Data Export** | Respects user switch | Exports whichever version the switch is set to. |
 | **Distance Matrix Export** | Always **imputed** | Uses the same data as the UMAP plot. |
 | **UMAP Coordinates Export** | Always **imputed** | Exports the exact coordinate payload from the currently rendered UMAP figure. |
 
-When the user's switch is set to "off" (raw data) but a function requires imputed data (for example UMAP, UMAP coordinates export, Random Forest group comparison, or distance-matrix export), the dashboard displays a note informing the user that imputed data is being used.
 
 ## Data Imputation
 
-The BSLVC data contain missing values. Imputation is performed in the data-pipeline repository using the **missForest** algorithm, an iterative random forest-based imputation method. The algorithm iteratively imputes missing values by training a random forest on observed values and predicting the missing ones. For each sample with missing data, the **MainVariety** (participant's primary language variety) is included as a predictor alongside other grammar items, allowing the algorithm to learn variety-specific patterns and improve imputation accuracy. The imputed data are stored in the SQLite database alongside the raw data. Users can toggle between them via the "Use imputed data" switch (see [Imputed vs. Raw Data Usage](#imputed-vs-raw-data-usage)).
+The BSLVC data contain missing values. The data pipeline uses **missForest**, an iterative random forest-based method that estimates missing ratings from observed data. Predictors include other grammar items and the participant's primary variety (`MainVariety`). The SQLite database stores raw and imputed ratings, and supported analyses use the **Use imputed data** setting (see [Imputed vs. Raw Data Usage](#imputed-vs-raw-data-usage)).
 
 Before imputation, participants with more than **50 missing grammar items** or **25 missing lexical items** are dropped.
 
@@ -528,9 +531,9 @@ UMAP (Uniform Manifold Approximation and Projection) computations are expensive 
 
 Cache keys are hashed using MD5 to create unique identifiers.
 
-#### Random Forest Plot Caching
+#### Group Comparison Plot Caching
 
-Random Forest comparison plots are also cached in a similar fashion.
+Group comparison plots are also cached.
 
 ### Browser-Side Storage (Dash dcc.Store)
 
