@@ -12,6 +12,7 @@ The BSLVC Dashboard provides an interactive interface for exploring the Bamberg 
   - Participant similarity analysis using dimensionality reduction
   - Item rating distributions and comparisons
   - Identify most discriminative features between groups
+  - Lexical preferences and trends across varieties and age groups
 - **Advanced Filtering**: Quick selection presets and custom filters
 - **Data Export**: Download filtered datasets, UMAP coordinate ZIP exports (CSV + log), and high-quality SVG plots
 
@@ -19,7 +20,12 @@ The BSLVC Dashboard provides an interactive interface for exploring the Bamberg 
 
 Visit the [live dashboard](https://bslvc.eng-ling.uni-bamberg.de). The getting started section in the dashboard contains instructions how you can work with the dashboard.
 
-For details on all available functions, see the [Documentation](documentation.md).
+Browse the guide by topic:
+
+- [Database versions and Data Overview](documentation.md#database-version)
+- [Grammar analysis](documentation.md#grammar-analysis-module)
+- [Lexical analysis](documentation.md#lexical-analysis-module)
+- [Missing data and imputation](documentation.md#imputed-vs-raw-data-usage)
 
 ## Quick Links
 
@@ -31,7 +37,7 @@ For details on all available functions, see the [Documentation](documentation.md
 ## Support
 
 - **Issues & Bug Reports**: [GitHub Issues](https://github.com/vetterf/bslvc-dashboard/issues)
-- **Contact**: [Fabian Vetter @ Chair of English Linguistics](https://www.uni-bamberg.de/en/eng-ling/staff/fabian-vetter/))
+- **Contact**: [Fabian Vetter @ Chair of English Linguistics](https://www.uni-bamberg.de/en/eng-ling/staff/fabian-vetter/)
 
 ## License
 

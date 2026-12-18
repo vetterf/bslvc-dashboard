@@ -336,7 +336,7 @@ def prepare_lexical_long_data(lexical_raw, informants, items, participant_ids, m
     return long_df, x_config
 
 
-def aggregate_lexical_facets(long_df, series_by='gender'):
+def aggregate_lexical_facets(long_df, series_by='gender', ci_method='normal'):
     """
     Aggregate mean rating, 95% CI, N, NX share/count and NA (missing) count
     per Item x XGroup x Series. `series_by` controls what 'Series' is:
@@ -361,13 +361,13 @@ def aggregate_lexical_facets(long_df, series_by='gender'):
     if df.empty:
         return pd.DataFrame(columns=out_cols)
 
-    stats = _group_stats(df, group_cols)
+    stats = _group_stats(df, group_cols, ci_method)
     stats['NXShare'] = np.where((stats['N'] + stats['NXCount']) > 0,
                                 stats['NXCount'] / (stats['N'] + stats['NXCount']).replace(0, np.nan), np.nan)
     return stats[out_cols].reset_index(drop=True)
 
 
-def _group_stats(df, group_cols):
+def _group_stats(df, group_cols, ci_method='normal'):
     """Vectorised per-group mean, 95% CI, N, NX count and missing count of a long-format frame."""
     work = df[group_cols].copy()
     is_num = df['ValueType'] == 'numeric'
@@ -381,6 +381,13 @@ def _group_stats(df, group_cols):
     se = stats['SD'] / np.sqrt(stats['N'].where(stats['N'] > 1))
     stats['CILower'] = stats['Mean'] - 1.96 * se
     stats['CIUpper'] = stats['Mean'] + 1.96 * se
+    if ci_method != 'normal':
+        from pages.data.confidence_intervals import grouped_confidence_intervals
+        intervals = grouped_confidence_intervals(work, group_cols, '_v', ci_method)
+        stats = stats.reset_index().merge(intervals, on=group_cols, how='left')
+        stats['CILower'] = stats.pop('lower_ci')
+        stats['CIUpper'] = stats.pop('upper_ci')
+        return stats
     return stats.reset_index()
 
 
@@ -712,7 +719,7 @@ def build_lexical_facet_plot(agg_df, items_ordered, item_meta_map, x_axis_config
 
 def compute_lexical_data(lexical_raw, informants, participant_ids, items, mode='apparent_time',
                           series_by='gender', sort_by='trend', item_meta_map=None,
-                          exclude_small_cohorts=False, min_cohort_size=5):
+                          exclude_small_cohorts=False, min_cohort_size=5, ci_method='normal'):
     """Filter/aggregate the data and order facets ('trend', 'alphabetical' or 'average'), without building a figure."""
     long_df, x_config = prepare_lexical_long_data(
         lexical_raw, informants, items, participant_ids, mode=mode,
@@ -721,7 +728,7 @@ def compute_lexical_data(lexical_raw, informants, participant_ids, items, mode='
     if long_df.empty:
         return long_df, pd.DataFrame(), [], x_config
 
-    agg_df = aggregate_lexical_facets(long_df, series_by=series_by)
+    agg_df = aggregate_lexical_facets(long_df, series_by=series_by, ci_method=ci_method)
     present_item_set = set(agg_df['Item'].unique())
     present_items = [it for it in items if it in present_item_set]
     ordered_items = order_items(present_items, sort_by=sort_by, agg_df=agg_df,
@@ -749,7 +756,7 @@ def compute_lexical_plot(lexical_raw, informants, participant_ids, items, item_m
 ## Averaged across items plot
 ##############
 
-def compute_average_lexical_data(long_df, series_by='gender'):
+def compute_average_lexical_data(long_df, series_by='gender', ci_method='normal'):
     """
     Aggregate mean rating (item-weighted average: equal weight per item regardless of N)
     per XGroup x Series, averaging across all lexical items.
@@ -790,6 +797,16 @@ def compute_average_lexical_data(long_df, series_by='gender'):
             ci_lower, ci_upper = mean - 1.96 * se, mean + 1.96 * se
         else:
             ci_lower, ci_upper = np.nan, np.nan
+        if ci_method == 't':
+            from pages.data.confidence_intervals import confidence_interval
+            ci_lower, ci_upper = confidence_interval(valid_means, ci_method)
+        elif ci_method == 'bootstrap':
+            from pages.data.confidence_intervals import participant_average_bootstrap
+            source = df[(df['XGroup'] == x_group) & (df['Series'] == series)].copy()
+            source.loc[source['ValueType'] != 'numeric', 'NumericValue'] = np.nan
+            ci_lower, ci_upper = participant_average_bootstrap(source)
+        elif ci_method != 'normal':
+            raise ValueError(f"Unknown confidence interval method: {ci_method!r}")
         
         # Aggregate counts from the items
         n = int(g['N'].sum())
@@ -898,7 +915,7 @@ def build_average_lexical_plot(agg_df, x_axis_config, series_by='gender', show_c
 ## Dot plot: mean +- 95% CI per item, pooled across ages
 ##############
 
-def compute_dotplot_data(long_df, series_by='variety'):
+def compute_dotplot_data(long_df, series_by='variety', ci_method='normal'):
     """Mean rating and 95% CI per Item x Series, pooled across all age groups."""
     if long_df.empty:
         return aggregate_lexical_facets(long_df, series_by=series_by)
@@ -915,7 +932,7 @@ def compute_dotplot_data(long_df, series_by='variety'):
     if df.empty:
         return aggregate_lexical_facets(pd.DataFrame(), series_by=series_by)
 
-    stats = _group_stats(df, ['Item', 'Series'])
+    stats = _group_stats(df, ['Item', 'Series'], ci_method)
     stats['XGroup'] = 'All'
     total = stats['N'] + stats['NXCount']
     stats['NXShare'] = stats['NXCount'] / total.replace(0, np.nan)

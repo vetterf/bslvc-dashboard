@@ -54,14 +54,22 @@ def discover_database_versions(latest_path: str | Path) -> tuple[DatabaseVersion
         tag = _RELEASES.get(version)
         if key != "latest" and tag != key:
             raise ValueError(f"Database {path.name} does not match release {key}.")
+        label = f"BSLVC {tag or 'latest'} ({version})"
+        if key == "latest":
+            label = f"{label} (default)"
         versions.append(DatabaseVersion(
             key=key,
             path=path,
             version=version,
-            label=f"BSLVC {tag or 'latest'} ({version})",
+            label=label,
             identity=_file_digest(path),
         ))
-    return tuple(versions)
+    default = next((version for version in versions if version.key == "latest"), None)
+    others = sorted(
+        (version for version in versions if version.key != "latest"),
+        key=lambda version: version.label.casefold(),
+    )
+    return tuple(([default] if default is not None else []) + others)
 
 
 @contextmanager

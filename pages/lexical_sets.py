@@ -8,6 +8,8 @@ import dash_ag_grid as dag
 import pandas as pd
 import plotly.graph_objects as go
 import pages.data.retrieve_data as retrieve_data
+from pages.data.select_options import ordered_select_options
+from pages.data.confidence_intervals import ci_options, CI_METHODS
 
 from pages.data.lexicalFunctions import (
     drawParticipantsTreeLexical,
@@ -142,12 +144,12 @@ def _build_layout(key, identity):
                         label="Plot type:",
                         id="lexical-plot-type",
                         value="dotplot",
-                        data=[
+                        data=ordered_select_options([
                             {"value": "dotplot", "label": "Dot plot (mean \u00b1 95% CI per item)"},
                             {"value": "facets", "label": "Faceted by age group"},
                             {"value": "average", "label": "Averaged across items"},
                             {"value": "heatmap", "label": "Heatmap"},
-                        ],
+                        ], "dotplot"),
                         size="xs",
                         allowDeselect=False,
                         persistence=persist_UI, persistence_type=persistence_type,
@@ -176,6 +178,11 @@ def _build_layout(key, identity):
                         persistence=persist_UI, persistence_type=persistence_type,
                     ),
                     # Facets-only controls
+                    dmc.Select(
+                        id="lexical-ci-method", label="Confidence interval method:",
+                        data=ci_options(), value="normal", size="xs", allowDeselect=False,
+                        persistence=persist_UI, persistence_type=persistence_type,
+                    ),
                     html.Div(
                         id='lexical-facets-only-controls',
                         children=[
@@ -183,11 +190,11 @@ def _build_layout(key, identity):
                                 label="Sort items by:",
                                 id="lexical-sort-by",
                                 value="average",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "trend", "label": "Globalization Trend", "disabled": True},
                                     {"value": "average", "label": "Average rating (weighted across gender/variety)"},
                                     {"value": "alphabetical", "label": "Alphabetically"},
-                                ],
+                                ], "average"),
                                 size="xs",
                                 allowDeselect=False,
                                 persistence=persist_UI, persistence_type=persistence_type,
@@ -217,11 +224,11 @@ def _build_layout(key, identity):
                                 label="Group data by:",
                                 id="lexical-series-by",
                                 value="variety",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "none", "label": "No grouping", "disabled": True},
                                     {"value": "gender", "label": "Gender"},
                                     {"value": "variety", "label": "Variety"},
-                                ],
+                                ], "variety"),
                                 size="xs",
                                 allowDeselect=False,
                                 persistence=persist_UI, persistence_type=persistence_type,
@@ -268,11 +275,11 @@ def _build_layout(key, identity):
                                 label="Sort items by:",
                                 id="lexical-heatmap-sort-items",
                                 value="average",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "alphabetically", "label": "Alphabetically"},
                                     {"value": "average", "label": "Average (default)"},
                                     {"value": "slope", "label": "Slope", "disabled": True},
-                                ],
+                                ], "average"),
                                 size="xs",
                                 allowDeselect=False,
                                 persistence=persist_UI, persistence_type=persistence_type,
@@ -895,7 +902,7 @@ def update_heatmap_sort_options(color_by_trend):
     """Enable/disable the 'Slope' sort option based on whether trend coloring is enabled."""
     base_options = [
         {"value": "alphabetically", "label": "Alphabetically"},
-        {"value": "average", "label": "Average (default)"},
+        {"value": "average", "label": "Average"},
     ]
     
     if color_by_trend:
@@ -905,7 +912,7 @@ def update_heatmap_sort_options(color_by_trend):
         # No trend mode: keep slope disabled
         base_options.append({"value": "slope", "label": "Slope", "disabled": True})
     
-    return base_options
+    return ordered_select_options(base_options, "average")
 
 
 
@@ -949,11 +956,12 @@ def download_lexical_plot_data(n_clicks, selected_participants, selected_items, 
      State('lexical-time-axis-mode', 'value'),
      State('lexical-exclude-small-birth-cohorts-switch', 'checked'),
      State('lexical-sort-by', 'value'),
+     State('lexical-ci-method', 'value'),
      State('lexical-informants-store', 'data')],
     prevent_initial_call=True,
 )
 def download_lexical_aggregated_data(n_clicks, selected_participants, selected_items, series_by,
-                                      time_axis_mode, exclude_small_cohorts, sort_by, informants_data):
+                                      time_axis_mode, exclude_small_cohorts, sort_by, ci_method, informants_data):
     snapshot = lexical_snapshot()
     current_informants, participants, items = _resolve_lexical_selection(
         selected_participants, selected_items, informants_data
@@ -966,13 +974,15 @@ def download_lexical_aggregated_data(n_clicks, selected_participants, selected_i
         participant_ids=participants, items=items, mode=time_axis_mode,
         series_by=series_by, sort_by=sort_by, item_meta_map=snapshot.item_meta,
         exclude_small_cohorts=bool(exclude_small_cohorts),
+        ci_method=ci_method,
     )
     if agg_df.empty:
         return no_update
     agg_df = agg_df[agg_df['Item'].isin(ordered_items)]
 
     log_content = create_export_log_lexical("Aggregated data", participants, items, agg_df, mode=time_axis_mode,
-                                              series_by=series_by, sort_by=sort_by)
+                                              series_by=series_by, sort_by=sort_by,
+                                              extra_lines=[f"Confidence interval method: {CI_METHODS[ci_method]}"])
     return create_zip_download("lexical_aggregated_data", agg_df.to_csv(index=False), log_content)
 
 

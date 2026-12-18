@@ -43,6 +43,7 @@ import json
 from flask import abort, g, request
 from version import __version__
 from pages.data.database_versions import database_scope, discover_database_versions
+from pages.data.select_options import ordered_select_options
 
 ############################################################################################################
 
@@ -216,7 +217,10 @@ navbar = dmc.AppShellNavbar(
             dmc.Select(
                 id="database-version-select",
                 label="Database version",
-                data=[{"label": version.label, "value": version.key} for version in DATABASE_VERSIONS],
+                data=ordered_select_options(
+                    [{"label": version.label, "value": version.key} for version in DATABASE_VERSIONS],
+                    "latest",
+                ),
                 allowDeselect=False,
                 size="xs",
                 description="Switching clears selections and plots.",

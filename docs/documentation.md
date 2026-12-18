@@ -1,54 +1,8 @@
-#### Averaged Plot
-
-The averaged plot shows a single time-series line representing the **item-weighted average** rating across all selected lexical items. Each item contributes equally to the average regardless of missing data or sample-size differences. This provides a high-level view of overall directional change in lexical preferences without per-item detail.
-
-- **X-axis**: Age groups or birth-year cohorts (controlled by "Time axis mode")
-- **Y-axis**: Item-weighted mean rating on the -2 (American) to +2 (British) scale
-- **Series**: Can be split by Gender or Main Variety (controlled by "Group data by")
-- **Visual options**: Supports 95% confidence bands and NX opacity encoding (same as faceted plots)
-
-**Hover information** for each point includes:
-
-- The x-axis group (age group or birth cohort)
-- The item-weighted mean rating
-- N (number of ratings the mean is based on, counting across all items and participants)
-- Number and percentage of "uses neither" (NX/NXC) responses
-- Number of missing ("NA") responses
-
-This plot type is useful for identifying overall lexical trends across the entire domain (e.g. "Is the language community becoming more British?" ) without needing to examine each item separately.
-
-#### Heatmap Plot
-
-The heatmap visualizes lexical items (Y-axis) and varieties (X-axis) in a color-coded matrix, with two distinct modes:
-
-**Mean Value Mode (default):**
-- Pools all age groups together
-- Each cell is colored by the absolute mean rating across all participants (yellow→green→blue scale)
-- Items are sorted by average rating across varieties (ascending — lowest average first, indicating more American preference)
-- Varieties are sorted by average rating across items (ascending, like the data overview page)
-- **Time axis selector is disabled** (not applicable when pooling all ages)
-
-**Trend Mode (enabled by "Color cells by trend"):**
-- For each item×variety pair, computes a linear regression slope of ratings across age groups/cohorts
-- Each cell is colored by the trend direction (red=downward trend over time, blue=upward trend over time)
-- Items can be sorted alphabetically, by average rating, or by **signed slope** (only available in trend mode; positive slopes appear before negative slopes)
-- Varieties are sorted by average trend across items (ascending by absolute magnitude)
-- **Time axis selector is enabled** (required to specify whether to use age groups or birth-year cohorts for the slope calculation)
-
-**Hover information** for each cell includes:
-
-- Item British/American labels
-- Variety name
-- **Mean value mode**: Mean rating, N (participant count), distribution of -2/−1/0/+1/+2 responses, NX/NXC count, and missing ("NA") count
-- **Trend mode**: Linear regression slope value (rate of change per year or cohort)
-
-The heatmap is particularly useful for identifying:
-- **In mean-value mode**: Which items are most American/British across the varieties (high/low ratings)
-- **In trend mode**: Which items show strongest changes over time, and whether trends are uniform across varieties or variety-specific
-
 # Documentation
 
 This document provides technical details about the BSLVC Dashboard and all available functions.
+
+Jump to: [Database version](#database-version) · [Data Overview](#data-overview) · [Grammar](#grammar-analysis-module) · [Lexical](#lexical-analysis-module) · [Data and imputation](#imputed-vs-raw-data-usage) · [Caching](#caching-system).
 
 ## User Interface
 
@@ -66,6 +20,8 @@ The heart of the dashboard are the analysis modules for the grammar and the lexi
 ### Database version
 
 Use **Database version** at the top of the left navigation bar to choose an installed BSLVC release. A new tab defaults to the latest snapshot, currently **BSLVC v.1.4 (20261208)**. The date comes from `DatabaseMetadata.Version` in each SQLite file.
+
+![Database version selector with installed releases](img/UI_database_version.png)
 
 Switching reloads the current page and clears its participant and item selections, plots, and temporary analysis state. The choice is remembered while that tab is open; it does not change the database in other tabs or for other users. Data Overview, Grammar Sets, Lexical Sets, and exports all use the chosen snapshot. Manually saved settings and group color preferences are not deleted.
 
@@ -262,17 +218,32 @@ After each UMAP render, two embedding quality metrics are displayed with the plo
 
 #### Neighbourhood Purity
 
-The **Neighbourhood Purity** view asks a different question: do participants with similar **usage estimates** share a group label? Each participant's purity is the share of their *k* nearest **other** participants with the same label. Neighbours are found in the original imputed rating space, not in the UMAP layout, using the same items, normalization and distance metric as the fit. Changing the embedding or hiding points does not change these neighbourhoods for a given input.
+The **Neighbourhood Purity** view asks: when participants give similar usage estimates, do they also belong to the same group? For each participant, the dashboard finds their *k* most similar **other** participants (their neighbours) and counts how many share their group label. For example, if 6 of 10 neighbours belong to the same variety, that participant's purity is 60%.
 
-- **Labels and k**: The label is `MainVariety` by default, including when points are coloured by gender. With Variety type colouring, the label is the recorded ENL/ESL/EFL type (including the corresponding AI types). Participants without an eligible label are excluded as both centres and neighbours, even if an unclear variety is displayed as “Other”. Of the *N* labelled participants, at least two are needed; *k* is the smaller of the UMAP neighbour setting and *N − 1*. If several profiles tie at the cutoff, the set of *k* neighbours is not unique.
-- **Mean and chance**: The global mean weights each labelled participant equally. For a group of size *n*, compare its mean to its chance level, *(n − 1)/(N − 1)*: the expected same-label share if labels were shuffled with group sizes unchanged. The difference is observed minus chance, in percentage points. Groups with fewer than *k + 1* participants are marked because they cannot fill all *k* neighbour slots with members of their own group.
-- **Neighbour composition**: Rows identify the participant's group; columns identify their neighbours' groups. Each row sums to 100% before rounding. Its diagonal is the group's mean purity; off-diagonal cells show which other groups contribute neighbours. Optional point sizing uses the participant's purity without changing coordinates or group colours; a score of 1 doubles the usual marker diameter, while 0 or a missing score leaves it unchanged.
+To try it, select **Participant Similarity**, choose a few varieties, select the **Spoken section** under Grammar Items, and click **Flagged** to remove flagged items. Click **Render Plot**, then select **Neighbourhood Purity**. The example below uses England, Germany and India with the remaining spoken items.
 
-Purity is descriptive: a value near chance indicates little same-label enrichment at the chosen *k*, while a higher value indicates more. [Imputation](#data-imputation) uses variety (`MainVariety`) as one predictor, so imputed ratings can contribute to same-variety similarity. Purity does not explain the causes of the pattern or establish distinct classes of varieties.
+![Spoken grammar items selected after removing flagged items](img/UI_purity_spoken_items.png)
+
+![Neighbourhood purity results for England, Germany and India](img/UI_neighbourhood_purity_example.png)
+
+**Reading the summary:**
+
+- **Mean purity** at the top is the average participant score, giving each labelled participant equal weight. The **Mean purity** in each table row is the average for that group.
+- **Chance** is the same-group percentage expected if group labels were randomly shuffled while group sizes stayed the same. A larger group has a higher chance level because more neighbours could belong to it.
+- **Difference (pp)** is mean purity minus chance, in percentage points. In the example, Germany's 60.8% purity and 27.7% chance give a difference of +33.1 percentage points. A value near zero means little more same-group mixing than expected by chance; a positive value indicates more, and a negative value indicates less.
+- An asterisk marks a group with fewer than *k + 1* participants: it is too small for every one of its *k* neighbours to belong to the same group.
+
+**Reading neighbour composition:** Each row represents participants in that group; the columns show which groups their neighbours belong to. In the example, 8.1% of England participants' neighbours are from Germany. The same-group cells on the diagonal repeat the group mean purities. Each row adds up to 100% before rounding.
+
+The group label is normally the participant's main variety, even when points are coloured by gender. If points are coloured by **Variety type**, the labels are the recorded ENL/ESL/EFL types, including corresponding AI types. Participants without an eligible label are excluded as both participants and neighbours, even if an unclear variety is displayed as “Other”.
+
+Neighbours are found from the selected, imputed ratings using the same normalization and distance metric as the UMAP fit, **not** from distances in the plotted UMAP. Changing the embedding or hiding points does not change the neighbourhoods for the same input. The number of neighbours *k* follows the UMAP neighbour setting, limited to one less than the number of labelled participants; at least two labelled participants are needed. Ties at the cutoff can make the choice of neighbours non-unique. The optional **Size points by neighbourhood purity** setting makes higher-purity points larger without changing their positions or colours.
+
+Purity describes a pattern; it does not explain its cause or prove that varieties form distinct classes. Also, [imputation](#data-imputation) uses main variety as a predictor, so imputed ratings can contribute to same-variety similarity.
 
 #### Item Plot Settings
 
-![Item  plot settings](img/UI_item_plot_settings.png)
+![Item plot settings, including the confidence interval method](img/UI_confidence_interval_method.png)
 
 - **Plot mode**: Select plot type for visualizing grammar items:
 
@@ -287,11 +258,27 @@ Purity is descriptive: a value near chance indicates little same-label enrichmen
 
 - **Group by**: Select grouping variable (Variety, Variety type, Gender).
 - **Sort by**: Sort items by mean, standard deviation, IQR, Kruskal-Wallis group effect, or alphabetically. In **Mean (written-spoken comparison)**, the spoken-minus-written difference is also available. It uses each selected item's twin even when that twin is not selected, and averages the group differences with equal weight. Only groups with ratings for both items contribute; items without a calculable difference appear at the bottom. Differences increase from bottom to top and use the selected rating scale.
+- **Confidence interval method**: Choose the method for mean-plot intervals and CI-bearing exports; render the plot again to apply changes. See [Confidence interval methods](#confidence-interval-methods).
 
 #### Group Comparison Settings
 Group comparison is available in **Participant Similarity** mode. Items are ranked by the Kruskal-Wallis effect size ε² = H / (n − 1), where H is the rank-based test statistic and n is the number of observations used for the item. Higher values indicate greater differences in ranks between groups.
 
 - **Filter by Average Rating**: Show only items for which all group means fall within the selected range.
+- **Confidence interval method**: Choose how group comparison plot intervals are calculated; compare the groups again to apply changes.
+
+#### Confidence interval methods
+
+The Grammar and Lexical controls offer the following 95% intervals:
+
+- **Normal approximation** (default): mean ± 1.96 × sample standard deviation / √n. This preserves the previous dashboard calculation.
+- **Student's t**: mean ± t(0.975, n − 1) × sample standard deviation / √n.
+- **Participant bootstrap**: percentile interval from 2,000 resamples of participants with replacement, using a fixed random seed for reproducibility. For item differences, the already calculated participant-level difference is resampled.
+
+For individual items, n is the number of valid numeric participant ratings in the displayed group. Intervals are not available with fewer than two observations. The Grammar item plots and their exports clip bounds to the rating scale; the group comparison does not. Lexical intervals are not clipped.
+
+For the Lexical **Averaged across items** plot, normal and t intervals use variation **across item means**, with equal weight per item. The participant bootstrap instead resamples participants with at least one numeric selected-item rating and recomputes the equally weighted item means, preserving each participant's ratings together. It therefore measures participant-sampling uncertainty rather than item-to-item variation; these intervals answer different questions. Individual items absent from a resample are omitted from that resample's average.
+
+Ratings are ordinal and participants need not be a random sample. These intervals are descriptive and do not by themselves establish population-level inference. In particular, groups with few participants may have unstable bootstrap intervals; 2,000 resamples reduce simulation noise but cannot compensate for a small sample. Existing missing-data exclusions and imputation choices continue to apply.
 
 #### Advanced Actions
 
@@ -458,7 +445,8 @@ The tree's group label shows the selected and total number of items.
     - **No grouping**: A single line per facet, combining all selected participants.
     - **Gender**: Two lines per facet (Female / Male). The category "Non-Binary" is dropped as there's too little data.
     - **Main Variety**: One line per main variety. Default colors reuse the app-wide variety color map where available; other varieties are assigned colors from a larger palette. Use [Group Colors](#group-colors) to customize them.
-- **Show 95% confidence bands** (Faceted and Average plots only; off by default, applied instantly in the browser without re-rendering): Adds a semi-transparent shaded band around each line showing the normal-approximation 95% confidence interval of the mean (only the band is shown — no markers are drawn at its edges). The dot plot's confidence intervals are always shown.
+- **Confidence interval method**: Choose the calculation described under [Confidence interval methods](#confidence-interval-methods). Render the plot again after changing it. The aggregated-data export records and uses the selected method for its per-item, age/cohort-group intervals.
+- **Show 95% confidence bands** (Faceted and Average plots only; off by default, applied instantly in the browser without re-rendering): Adds a semi-transparent shaded band around each line showing the selected 95% confidence interval (only the band is shown — no markers are drawn at its edges). The dot plot's confidence intervals are always shown.
 - **Fade markers by share of 'neither' (NX) responses** (Dot, Faceted and Average plots; off by default, applied instantly in the browser without re-rendering): When enabled, marker opacity is scaled down as the share of NX/NXC ("uses neither") responses at that data point increases, following `opacity = max(20%, 100% − 2 × NX share)`. This visually de-emphasizes points where a large proportion of participants answered that they prefer neither variant.
 - **Facet columns** (Faceted plot only; hidden otherwise): Number of facet columns per row (1–8). Each facet has a fixed maximum width of 350px, so the resulting plot may need to be scrolled horizontally if many columns are selected.
 - **Color cells by trend** (Heatmap only): Toggle between mean-value mode (off) and trend-mode (on). When on, enables the "Sort items by Slope" option and activates the time axis selector.
@@ -481,6 +469,54 @@ Each facet represents one lexical item. The y-axis is fixed to the -2 (American)
 - Number of missing ("NA") responses
 
 ![Facet plot example](img/UI_lexical_sample_facet_plot.png)
+
+#### Averaged Plot
+
+The averaged plot shows a single time-series line representing the **item-weighted average** rating across all selected lexical items. Each item contributes equally to the average regardless of missing data or sample-size differences. This provides a high-level view of overall directional change in lexical preferences without per-item detail.
+
+- **X-axis**: Age groups or birth-year cohorts (controlled by "Time axis mode")
+- **Y-axis**: Item-weighted mean rating on the -2 (American) to +2 (British) scale
+- **Series**: Can be split by Gender or Main Variety (controlled by "Group data by")
+- **Visual options**: Supports 95% confidence bands and NX opacity encoding (same as faceted plots)
+
+**Hover information** for each point includes:
+
+- The x-axis group (age group or birth cohort)
+- The item-weighted mean rating
+- N (number of ratings the mean is based on, counting across all items and participants)
+- Number and percentage of "uses neither" (NX/NXC) responses
+- Number of missing ("NA") responses
+
+This plot type is useful for identifying overall lexical trends across the entire domain without needing to examine each item separately.
+
+#### Heatmap Plot
+
+The heatmap visualizes lexical items (Y-axis) and varieties (X-axis) in a color-coded matrix, with two distinct modes:
+
+![Mean-value heatmap for selected lexical items and varieties](img/UI_lexical_heatmap_example.png)
+
+**Mean Value Mode (default):**
+- Pools all age groups together
+- Each cell is colored by the absolute mean rating across all participants (yellow→green→blue scale)
+- Items are sorted by average rating across varieties (ascending — lowest average first, indicating more American preference)
+- Varieties are sorted by average rating across items (ascending, like the data overview page)
+- **Time axis selector is disabled** (not applicable when pooling all ages)
+
+**Trend Mode (enabled by "Color cells by trend"):**
+- For each item×variety pair, computes a linear regression slope of ratings across age groups/cohorts
+- Each cell is colored by the trend direction (red=downward trend over time, blue=upward trend over time)
+- Items can be sorted alphabetically, by average rating, or by **signed slope** (only available in trend mode; positive slopes appear before negative slopes)
+- Varieties are sorted by average trend across items (ascending by absolute magnitude)
+- **Time axis selector is enabled** (required to specify whether to use age groups or birth-year cohorts for the slope calculation)
+
+**Hover information** for each cell includes:
+
+- Item British/American labels
+- Variety name
+- **Mean value mode**: Mean rating, N (participant count), distribution of -2/−1/0/+1/+2 responses, NX/NXC count, and missing ("NA") count
+- **Trend mode**: Linear regression slope value (rate of change per year or cohort)
+
+The heatmap helps identify which items have higher or lower ratings across varieties and whether trends differ by variety.
 
 #### Advanced Actions
 
@@ -602,8 +638,3 @@ dcc.Store(id="group-color-palette", storage_type="local")
 - User-saved settings and custom group colors
 - Persistent user preferences
 - Long-term storage across sessions
-
----
-
-**Last Updated**: November 2026  
-**Version**: 0.3.0

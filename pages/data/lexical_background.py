@@ -69,6 +69,7 @@ def lexical_snapshot():
      State('lexical-heatmap-color-by-trend-switch', 'checked'),
      State('lexical-heatmap-sort-items', 'value'),
      State('lexical-informants-store', 'data'),
+     State('lexical-ci-method', 'value'),
      State('database-version', 'data')],
     prevent_initial_call=True,
     background=True,
@@ -77,19 +78,19 @@ def lexical_snapshot():
 def compute_lexical_plot_background(trigger_data, selected_participants, selected_items, plot_type,
                                       series_by, time_axis_mode, exclude_small_cohorts,
                                       sort_by, facet_cols, color_by_trend,
-                                      sort_items, informants_data, database_version):
+                                      sort_items, informants_data, ci_method, database_version):
     with database_scope(database_version["key"], retrieve_data.Conf.sqliteFile, identity=database_version["identity"]):
         return _compute_lexical_plot_background(
             trigger_data, selected_participants, selected_items, plot_type,
             series_by, time_axis_mode, exclude_small_cohorts, sort_by, facet_cols,
-            color_by_trend, sort_items, informants_data,
+            color_by_trend, sort_items, informants_data, ci_method,
         )
 
 
 def _compute_lexical_plot_background(trigger_data, selected_participants, selected_items, plot_type,
                                      series_by, time_axis_mode, exclude_small_cohorts,
                                      sort_by, facet_cols, color_by_trend,
-                                     sort_items, informants_data):
+                                     sort_items, informants_data, ci_method):
     """Compute the (potentially slow) lexical plot in a background process.
     
     Supports three plot types:
@@ -127,7 +128,7 @@ def _compute_lexical_plot_background(trigger_data, selected_participants, select
             mode='apparent_time',
         )
         group_by = series_by if series_by in ('gender', 'variety') else 'variety'
-        agg_df = compute_dotplot_data(long_df, series_by=group_by)
+        agg_df = compute_dotplot_data(long_df, series_by=group_by, ci_method=ci_method)
         item_sort = sort_by if sort_by in ('average', 'alphabetical') else 'average'
         present_items = set(long_df['Item'].unique()) if not long_df.empty else set()
         ordered_items = order_items(
@@ -149,6 +150,7 @@ def _compute_lexical_plot_background(trigger_data, selected_participants, select
             sort_by=sort_by,
             item_meta_map=LexicalItemMetaMap,
             exclude_small_cohorts=bool(exclude_small_cohorts),
+            ci_method=ci_method,
         )
         fig = build_lexical_facet_plot(
             agg_df, ordered_items, LexicalItemMetaMap, x_config,
@@ -175,7 +177,7 @@ def _compute_lexical_plot_background(trigger_data, selected_participants, select
             }])
             return fig
         
-        agg_df = compute_average_lexical_data(long_df, series_by=series_by)
+        agg_df = compute_average_lexical_data(long_df, series_by=series_by, ci_method=ci_method)
         fig = build_average_lexical_plot(
             agg_df, x_config, series_by=series_by,
         )

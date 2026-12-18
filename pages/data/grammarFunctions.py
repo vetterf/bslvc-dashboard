@@ -2177,7 +2177,7 @@ def create_dodged_item_plot(df, meandf, groupby, variety_color_map, pairs, use_p
     return fig
 
 
-def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="variety",pairs=False,use_imputed=False,plot_mode="normal",split_by_variety=False,regional_mapping=False,include_ai=False,use_perceptual_scale=False):
+def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="variety",pairs=False,use_imputed=False,plot_mode="normal",split_by_variety=False,regional_mapping=False,include_ai=False,use_perceptual_scale=False,ci_method="normal"):
     # groupby: group by column in the data, possible Values: "variety","vtype","vtype_balanced","gender"
     # sortby: column to sort by, . "mean", "sd","alpha"
     #if True:
@@ -2454,7 +2454,17 @@ def getItemPlot(informants,items,sortby="mean",mean_cutoff_range=[0,5],groupby="
     plf = plf.with_columns((plf['upper_ci_abs'] - plf['mean']).alias('upper_ci'))
     # Drop temporary columns
     plf = plf.drop(['ci_margin', 'lower_ci_abs', 'upper_ci_abs'])
-    df = plf.to_pandas()
+    if ci_method != "normal":
+        from pages.data.confidence_intervals import grouped_confidence_intervals
+        intervals = grouped_confidence_intervals(df, ['group', 'item'], 'value', ci_method)
+        stats = plf.to_pandas().drop(columns=['lower_ci', 'upper_ci'])
+        stats = stats.merge(intervals, on=['group', 'item'], how='left')
+        low, high = (-5, 5) if pairs else ((0, 100) if use_perceptual_scale else (0, 5))
+        stats['lower_ci'] = (stats['mean'] - stats['lower_ci'].clip(lower=low)).clip(lower=0)
+        stats['upper_ci'] = (stats['upper_ci'].clip(upper=high) - stats['mean']).clip(lower=0)
+        df = stats
+    else:
+        df = plf.to_pandas()
     # sort df by item column in meandf
     df['item'] = pd.Categorical(df['item'], categories=meandf['item'].to_list(), ordered=True)
     df.sort_values(by='item',inplace=True,ignore_index=True)
@@ -6189,7 +6199,7 @@ def create_export_log_aggregated_item_data(participants, items, aggregated_df,
                                            groupby, pairs, 
                                            use_imputed, regional_mapping,
                                            include_sociodem, include_item_meta,
-                                           participant_count, variety_counts):
+                                           participant_count, variety_counts, ci_method="normal"):
     """
     Generate a log file for aggregated item data exports.
     
@@ -6223,6 +6233,7 @@ def create_export_log_aggregated_item_data(participants, items, aggregated_df,
     str : The log file content
     """
     from datetime import datetime
+    from pages.data.confidence_intervals import CI_METHODS
     from version import __version__
     
     log_content = f"""BSLVC Aggregated Item Data Export Log
@@ -6244,6 +6255,7 @@ Regional Mapping: {'Yes' if regional_mapping else 'No'}
 Analysis Settings:
 ------------------
 Grouping: {groupby}
+Confidence Interval Method: {CI_METHODS[ci_method]}
 
 Participant Distribution by Group:
 ----------------------------------

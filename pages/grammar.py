@@ -5,6 +5,8 @@ from pages.data.grammarFunctions import *
 from pages.data.grammarFunctions import _participants_hash
 from pages.data.group_colors import tag_group_colors
 from pages.data.grammar_settings import decode_settings_code, validate_settings
+from pages.data.select_options import ordered_select_options
+from pages.data.confidence_intervals import ci_options, CI_METHODS, grouped_confidence_intervals
 from pages.components.group_colors import color_controls
 from time import sleep
 
@@ -739,11 +741,11 @@ def _build_layout(key, identity):
                         label="Color points by",
                         id="leiden-color-dropdown",
                         value="cluster",
-                        data=[
+                        data=ordered_select_options([
                             {"value": "cluster", "label": "Cluster"},
                             {"value": "variety", "label": "Variety"},
                             {"value": "gender", "label": "Gender"},
-                        ],
+                        ], "cluster"),
                         allowDeselect=False,
                         persistence=persist_UI,
                         persistence_type=persistence_type
@@ -1149,11 +1151,11 @@ def _build_layout(key, identity):
                                 label="Color:",
                                 id="umap-color-dropdown",
                                 value="Variety",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "Variety", "label": "Variety"},
                                     {"value": "Variety type", "label": "Variety type"},
                                     {"value": "Gender", "label": "Gender"},
-                                ],
+                                ], "Variety"),
                                 size="xs",
                                 allowDeselect=False,
                                 persistence=persist_UI, persistence_type=persistence_type
@@ -1166,11 +1168,11 @@ def _build_layout(key, identity):
                                 label="Distance metric:",
                                 id="umap-distance-metric-dropdown",
                                 value="cosine",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "cosine", "label": "Cosine"},
                                     {"value": "euclidean", "label": "Euclidean"},
                                     {"value": "manhattan", "label": "Manhattan"},
-                                ],
+                                ], "cosine"),
                                 size="xs",
                                 allowDeselect=False,
                                 persistence=persist_UI, persistence_type=persistence_type
@@ -1178,7 +1180,7 @@ def _build_layout(key, identity):
                             dmc.Select(
                                 id="umap-standardize-checkbox",
                                 label="Normalize participant ratings:",
-                                data=[
+                                data=ordered_select_options([
                                     {"value": "none", "label": "No normalization"},
                                     {"value": "mean_center", "label": "Mean center (subject-wise)"},
                                     {"value": "mean_center_col", "label": "Mean center (item-wise)"},
@@ -1187,7 +1189,7 @@ def _build_layout(key, identity):
                                     {"value": "zscore_col", "label": "Z-score (item-wise)"},
                                     {"value": "l2", "label": "L2-normalization (subject-wise)"},
                                     {"value": "mean_l2", "label": "Mean center + L2-normalization (subject-wise)"},
-                                ],
+                                ], "none"),
                                 value="none",
                                 size="xs",
                                 allowDeselect=False,
@@ -1286,7 +1288,7 @@ def _build_layout(key, identity):
                     label="Plot mode:",
                     id="items-plot-mode",
                     value="normal",
-                    data=[
+                    data=ordered_select_options([
                         {"value":"normal","label":"Mean (95% CI)"},
                         {"value":"split_by_variety","label":"Mean (95% CI - split varieties)"},
                         {"value":"twin_means","label":"Mean (written-spoken comparison)"},
@@ -1295,7 +1297,7 @@ def _build_layout(key, identity):
                         {"value":"correlation_matrix","label":"Correlation matrix"},
                         {"value":"missing_values_heatmap","label":"Missing values heatmap"},
                         {"value":"twin_correlation","label":"Twin correlation","disabled":True},
-                    ],
+                    ], "normal"),
                     size="xs",
                     allowDeselect=False,
                     persistence=persist_UI,persistence_type=persistence_type),
@@ -1303,11 +1305,11 @@ def _build_layout(key, identity):
                     label="Group by:",
                     id="items-group-by",
                     value="variety",
-                    data=[
+                    data=ordered_select_options([
                         {"value":"variety","label":"Variety"},
                         {"value":"vtype","label":"Variety type"},
                         {"value":"gender","label":"Gender"},
-                    ],
+                    ], "variety"),
                     size="xs",
                     allowDeselect=False,
                     persistence=persist_UI,persistence_type=persistence_type),
@@ -1315,17 +1317,22 @@ def _build_layout(key, identity):
                     label="Sort by:",
                     id="items-sort-by",
                     value="mean",
-                    data=[
+                    data=ordered_select_options([
                         {"value":"mean","label":"Mean"},
                         {"value":"sd","label":"Standard deviation"},
                         {"value":"iqr","label":"IQR (spread)"},
                         {"value":"kw","label":"Kruskal-Wallis ε² (group effect)"},
                         {"value":"alpha","label":"Alphabetically"},
                         {"value":"twin_difference","label":"Spoken - written difference","disabled":True},
-                    ],
+                    ], "mean"),
                     size="xs",
                     allowDeselect=False,
                     persistence=persist_UI,persistence_type=persistence_type),
+                dmc.Select(
+                    id="items-ci-method", label="Confidence interval method:",
+                    data=ci_options(), value="normal", size="xs", allowDeselect=False,
+                    persistence=persist_UI, persistence_type=persistence_type,
+                ),
             ])
         )
     ],value="PlotSettings2",
@@ -1340,6 +1347,11 @@ def _build_layout(key, identity):
                     ),
                     dmc.AccordionPanel(
                         dmc.Stack(gap='md',children=[
+                            dmc.Select(
+                                id="comparison-ci-method", label="Confidence interval method:",
+                                data=ci_options(), value="normal", size="xs", allowDeselect=False,
+                                persistence=persist_UI, persistence_type=persistence_type,
+                            ),
                             dmc.Stack(gap="xs", children=[
                                 dmc.Text("Filter by Average Rating:", size="xs", fw=600, c="dimmed"),
                                 dmc.Text("Show only items where all groups rate within this range", size="xs", c="dimmed"),
@@ -2867,11 +2879,12 @@ def notify_distance_matrix_processing(n_clicks, participants, items):
      State('export-include-item-metadata-checkbox', 'checked'),
      State('items-group-by', 'value'),
      State('england-mapping-param', 'data'),
-     State('include-ai-param', 'data')],
+     State('include-ai-param', 'data'),
+     State('items-ci-method', 'value')],
     prevent_initial_call=True
 )
 def export_aggregated_item_data(n_clicks, participants, items, pairs, use_imputed, 
-                                include_sociodem, include_item_meta, groupby, regional_mapping, include_ai):
+                                include_sociodem, include_item_meta, groupby, regional_mapping, include_ai, ci_method):
     """Export aggregated item plot data as ZIP with multiple CSVs and log file"""
     if not n_clicks or not participants or not items:
         return no_update
@@ -2957,6 +2970,13 @@ def export_aggregated_item_data(n_clicks, participants, items, pairs, use_impute
     # Drop the temporary ci_margin column
     plf = plf.drop('ci_margin')
     aggregated_df = plf.to_pandas()
+    if ci_method != "normal":
+        intervals = grouped_confidence_intervals(melted_df, ['group', 'item'], 'value', ci_method)
+        aggregated_df = aggregated_df.drop(columns=['lower_ci', 'upper_ci']).merge(
+            intervals, on=['group', 'item'], how='left')
+        low, high = (-5, 5) if pairs else (0, 5)
+        aggregated_df['lower_ci'] = aggregated_df['lower_ci'].clip(lower=low)
+        aggregated_df['upper_ci'] = aggregated_df['upper_ci'].clip(upper=high)
     
     # Add item metadata if requested
     if include_item_meta:
@@ -3028,7 +3048,8 @@ def export_aggregated_item_data(n_clicks, participants, items, pairs, use_impute
         include_sociodem=include_sociodem,
         include_item_meta=include_item_meta,
         participant_count=len(raw_data),
-        variety_counts=variety_counts
+        variety_counts=variety_counts,
+        ci_method=ci_method,
     )
     
     # Create ZIP file with all contents
@@ -4249,10 +4270,11 @@ def clear_rf_plot_loading(figure, notification):
     State('include-ai-param', 'data'),
     State('use-perceptual-scale-switch', 'checked'),  # Perceptual scale
     State('umap-color-dropdown', 'value'),
-    State('informants-store', 'data')],
+    State('informants-store', 'data'),
+    State('comparison-ci-method', 'value')],
     prevent_initial_call=True
 )
-def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render_settings,user_imputed_switch,include_ai,use_perceptual_scale,umap_color_by=None,informants_data=None):
+def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render_settings,user_imputed_switch,include_ai,use_perceptual_scale,umap_color_by=None,informants_data=None,ci_method="normal"):
     # Set default value for split_by_variety since checkbox was removed
     split_by_variety = False
     
@@ -4408,6 +4430,12 @@ def renderRFPlot(BTN,items,UMAPgroup,value_range,figure,umap_participants,render
         plotDF['ci'] = 1.96 * (plotDF['std'] / plotDF['count']**0.5)
         plotDF['lower_ci'] = plotDF['ci'] # plotting function expects difference, not absolute values
         plotDF['upper_ci'] = plotDF['ci']
+        if ci_method != "normal":
+            intervals = grouped_confidence_intervals(df, ['group', 'item'], 'value', ci_method)
+            plotDF = plotDF.drop(columns=['lower_ci', 'upper_ci']).merge(
+                intervals, on=['group', 'item'], how='left')
+            plotDF['lower_ci'] = (plotDF['mean'] - plotDF['lower_ci']).clip(lower=0)
+            plotDF['upper_ci'] = (plotDF['upper_ci'] - plotDF['mean']).clip(lower=0)
         plotDF = plotDF.merge(importanceRatings, on='item', how='left')
 
         # --- Build top features table (top 15 or fewer) ---
@@ -4646,10 +4674,10 @@ def updateGrammarItemsTree(wo_button,curr_button,prob_button,itemTree,pairs):
      Output('item-plot-settings-store', 'data'),
      Output('download-item-plot-data-button', 'disabled')],
     Input('render-item-plot','n_clicks'),
-    [State('participantsTree','checked'),State('grammarItemsTree','checked'),State('items-group-by','value'),State('items-sort-by','value'),State('items-plot-mode','value'),State('grammar-type-switch','checked'),State('use-imputed-data-switch', 'checked'),State('england-mapping-param', 'data'),State('include-ai-param', 'data'),State('use-perceptual-scale-switch', 'checked')],
+    [State('participantsTree','checked'),State('grammarItemsTree','checked'),State('items-group-by','value'),State('items-sort-by','value'),State('items-plot-mode','value'),State('grammar-type-switch','checked'),State('use-imputed-data-switch', 'checked'),State('england-mapping-param', 'data'),State('include-ai-param', 'data'),State('use-perceptual-scale-switch', 'checked'),State('items-ci-method', 'value')],
     prevent_initial_call=True
 )
-def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imputed,regional_mapping,include_ai,use_perceptual_scale):
+def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imputed,regional_mapping,include_ai,use_perceptual_scale,ci_method):
     button_clicked = ctx.triggered_id
     if button_clicked == 'render-item-plot' and BTN is not None:
         # Validation: Check minimum selections (handle None case)
@@ -4772,7 +4800,7 @@ def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imput
         # to do: merge meta info here for hoverinfo in plot
         # Check if split_by_variety mode is selected
         split_by_variety = (plot_mode == "split_by_variety")
-        itemPlot = getItemPlot(informants, items,groupby=groupby,sortby=sortby,pairs=pairs,use_imputed=use_imputed,plot_mode=plot_mode,split_by_variety=split_by_variety,regional_mapping=regional_mapping,include_ai=include_ai,use_perceptual_scale=use_perceptual_scale)
+        itemPlot = getItemPlot(informants, items,groupby=groupby,sortby=sortby,pairs=pairs,use_imputed=use_imputed,plot_mode=plot_mode,split_by_variety=split_by_variety,regional_mapping=regional_mapping,include_ai=include_ai,use_perceptual_scale=use_perceptual_scale,ci_method=ci_method)
         if plot_mode in ("normal", "split_by_variety", "twin_means", "informant_boxplot"):
             itemPlot = tag_group_colors(itemPlot, groupby, use_legendgroup=plot_mode == "twin_means")
         
@@ -4788,6 +4816,7 @@ def renderItemPlot(BTN,informants,items,groupby,sortby,plot_mode,pairs,use_imput
             "regional_mapping": regional_mapping,
             "include_ai": include_ai,
             "use_perceptual_scale": use_perceptual_scale,
+            "ci_method": ci_method,
         }
         return itemPlot, no_update, no_update, notification, "plot-view", plot_settings, False
     return no_update, no_update, no_update, no_update, no_update, no_update, no_update
@@ -5101,6 +5130,7 @@ def download_item_plot_data(n_clicks, settings):
     regional_mapping = settings.get('regional_mapping', False)
     include_ai = settings.get('include_ai', False)
     use_perceptual_scale = settings.get('use_perceptual_scale', False) and not pairs
+    ci_method = settings.get('ci_method', 'normal')
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
@@ -5195,6 +5225,13 @@ def download_item_plot_data(n_clicks, settings):
             plf = plf.with_columns((plf['mean'] + plf['ci_margin']).clip(None, 5).alias('upper_ci'))
         plf = plf.drop('ci_margin')
         result_df = plf.to_pandas()
+        if ci_method != "normal":
+            intervals = grouped_confidence_intervals(melted, ['group', 'item'], 'value', ci_method)
+            result_df = result_df.drop(columns=['lower_ci', 'upper_ci']).merge(
+                intervals, on=['group', 'item'], how='left')
+            low, high = (-5, 5) if pairs else ((0, 100) if use_perceptual_scale else (0, 5))
+            result_df['lower_ci'] = result_df['lower_ci'].clip(lower=low)
+            result_df['upper_ci'] = result_df['upper_ci'].clip(upper=high)
 
         # Add item metadata
         if not pairs:
@@ -5220,6 +5257,7 @@ Plot Settings:
 Plot Mode: {plot_mode}
 Group By: {groupby}
 Sort By: {sortby}
+Confidence Interval Method: {CI_METHODS[ci_method]}
 Item Pairs Mode: {"Yes (spoken-written difference)" if pairs else "No (raw ratings)"}
 Imputed Data: {"Yes" if use_imputed else "No"}
 Perceptual Scale: {"Yes" if use_perceptual_scale else "No"}

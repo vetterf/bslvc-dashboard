@@ -2,6 +2,11 @@
 
 All notable changes to the BSLVC Dashboard will be documented in this file.
 
+## Unreleased
+
+### Added
+- **Confidence interval methods**: Grammar item and group-comparison plots and Lexical plots can use Student's t or a 2,000-resample participant bootstrap as alternatives to the existing normal approximation. CI-bearing data exports record the selected method.
+
 ## [0.3.2]
 
 ### Added
