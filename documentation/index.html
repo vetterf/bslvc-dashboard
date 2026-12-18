@@ -1,0 +1,2237 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Interactive dashboard for exploring the Bamberg Survey of Language Variation and Change">
+      
+      
+        <meta name="author" content="Fabian Vetter">
+      
+      
+        <link rel="canonical" href="https://vetterf.github.io/bslvc-dashboard/documentation/">
+      
+      
+        <link rel="prev" href="..">
+      
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
+    
+    
+      
+        <title>Documentation - BSLVC Dashboard Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#documentation" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden="">
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="BSLVC Dashboard Documentation" class="md-header__button md-logo" aria-label="BSLVC Dashboard Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            BSLVC Dashboard Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Documentation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/vetterf/bslvc-dashboard" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    bslvc-dashboard
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="BSLVC Dashboard Documentation" class="md-nav__button md-logo" aria-label="BSLVC Dashboard Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    BSLVC Dashboard Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/vetterf/bslvc-dashboard" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    bslvc-dashboard
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Documentation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#user-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User Interface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="User Interface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#database-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database version
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#data-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grammar-analysis-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar Analysis Module
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Grammar Analysis Module">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#available-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Available Functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#main-tabs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Main Tabs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interactive-plot-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interactive Plot Controls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#analysis-type-selector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis Type Selector
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#render-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-group-buttons-visible-in-participant-similarity-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Group Buttons (visible in "Participant Similarity" mode)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#participant-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Selection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Participant Selection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#advanced-regional-mapping" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Regional Mapping
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ai-generated-participants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AI-Generated Participants
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grammar-item-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar Item Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-colors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Colors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-quality-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Quality Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbourhood-purity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neighbourhood Purity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#item-plot-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Item Plot Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-comparison-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Comparison Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#confidence-interval-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confidence interval methods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Actions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Advanced Actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-group-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Group Comparison
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flagged-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flagged Items
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lexical-analysis-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lexical Analysis Module
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lexical Analysis Module">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data-background" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Background
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#available-functions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Available Functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#main-tabs_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Main Tabs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sidebar-collapse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sidebar Collapse
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#selection-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#render-plot_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#participant-selection_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lexical-item-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lexical Item Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plot-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plot Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#facet-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Facet Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#averaged-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Averaged Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heatmap-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heatmap Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-actions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sociodemographic-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sociodemographic Details
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#imputed-vs-raw-data-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imputed vs. Raw Data Usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-imputation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Imputation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching System
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Caching System">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server-side-disk-cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server-Side Disk Cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Server-Side Disk Cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#umap-plot-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Plot Caching
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-comparison-plot-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Comparison Plot Caching
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#browser-side-storage-dash-dccstore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser-Side Storage (Dash dcc.Store)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Browser-Side Storage (Dash dcc.Store)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#memory-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#session-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#local-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#user-interface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        User Interface
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="User Interface">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#database-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Database version
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#data-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grammar-analysis-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar Analysis Module
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Grammar Analysis Module">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#available-functions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Available Functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#main-tabs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Main Tabs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#interactive-plot-controls" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Interactive Plot Controls
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#analysis-type-selector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Analysis Type Selector
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#render-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-group-buttons-visible-in-participant-similarity-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Group Buttons (visible in "Participant Similarity" mode)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#participant-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Selection
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Participant Selection">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#advanced-regional-mapping" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Regional Mapping
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#ai-generated-participants" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AI-Generated Participants
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#grammar-item-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Grammar Item Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-colors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Colors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#umap-quality-metrics" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Quality Metrics
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#neighbourhood-purity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Neighbourhood Purity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#item-plot-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Item Plot Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-comparison-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Comparison Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#confidence-interval-methods" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Confidence interval methods
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Actions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Advanced Actions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data-export" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Export
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#custom-group-comparison" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Custom Group Comparison
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#flagged-items" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Flagged Items
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lexical-analysis-module" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lexical Analysis Module
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Lexical Analysis Module">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#data-background" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Background
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#available-functions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Available Functions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#main-tabs_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Main Tabs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sidebar-collapse" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sidebar Collapse
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#selection-overview" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Selection Overview
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#render-plot_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Render Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#participant-selection_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#lexical-item-selection" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Lexical Item Selection
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#plot-settings" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plot Settings
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#facet-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Facet Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#averaged-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Averaged Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#heatmap-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Heatmap Plot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#advanced-actions_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Advanced Actions
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#sociodemographic-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sociodemographic Details
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#imputed-vs-raw-data-usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Imputed vs. Raw Data Usage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-imputation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data Imputation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#caching-system" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Caching System
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Caching System">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#server-side-disk-cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Server-Side Disk Cache
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Server-Side Disk Cache">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#umap-plot-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        UMAP Plot Caching
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#group-comparison-plot-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Group Comparison Plot Caching
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#browser-side-storage-dash-dccstore" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Browser-Side Storage (Dash dcc.Store)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Browser-Side Storage (Dash dcc.Store)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#memory-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#session-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Session Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#local-storage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local Storage
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="documentation">Documentation<a class="headerlink" href="#documentation" title="Permanent link">¶</a></h1>
+<p>This document provides technical details about the BSLVC Dashboard and all available functions.</p>
+<p>Jump to: <a href="#database-version">Database version</a> · <a href="#data-overview">Data Overview</a> · <a href="#grammar-analysis-module">Grammar</a> · <a href="#lexical-analysis-module">Lexical</a> · <a href="#imputed-vs-raw-data-usage">Data and imputation</a> · <a href="#caching-system">Caching</a>.</p>
+<h2 id="user-interface">User Interface<a class="headerlink" href="#user-interface" title="Permanent link">¶</a></h2>
+<p>The user interface of the BSLVC Dashboard is structure into two or three parts, depending on the page:
+- The navigation bar at the left side.
+- The main window in the middle.
+- The options panel in the data analysis modules.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_overview.png" data-desc-position="bottom"><img alt="Overview of the interface" src="../img/UI_overview.png"></a></p>
+<p>The heart of the dashboard are the analysis modules for the grammar and the lexical data. These can be found in the section "Data &amp; Analysis" in the navigation bar. In what follows, you will find a description of all available options in the Dashboard.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_data_and_analysis.png" data-desc-position="bottom"><img alt="Data and Analysis Navigation" src="../img/UI_data_and_analysis.png"></a></p>
+<h3 id="database-version">Database version<a class="headerlink" href="#database-version" title="Permanent link">¶</a></h3>
+<p>Use <strong>Database version</strong> at the top of the left navigation bar to choose an installed BSLVC release. A new tab defaults to the latest snapshot, currently <strong>BSLVC v.1.4 (20261208)</strong>. The date comes from <code>DatabaseMetadata.Version</code> in each SQLite file.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_database_version.png" data-desc-position="bottom"><img alt="Database version selector with installed releases" src="../img/UI_database_version.png"></a></p>
+<p>Switching reloads the current page and clears its participant and item selections, plots, and temporary analysis state. The choice is remembered while that tab is open; it does not change the database in other tabs or for other users. Data Overview, Grammar Sets, Lexical Sets, and exports all use the chosen snapshot. Manually saved settings and group color preferences are not deleted.</p>
+<p>Docker images and desktop builds include v.1.0, v.1.2, and v.1.3 alongside the latest database. For a local installation, see the <a href="https://github.com/vetterf/bslvc-dashboard#installation">installation instructions</a>.</p>
+<h3 id="data-overview">Data Overview<a class="headerlink" href="#data-overview" title="Permanent link">¶</a></h3>
+<p>The Data Overview page provides statistical summaries and visualizations of the BSLVC dataset, including participant demographics, geographical distribution, the grammatical items, and data completeness metrics.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_data_overview.png" data-desc-position="bottom"><img alt="Data Overview" src="../img/UI_data_overview.png"></a></p>
+<h3 id="grammar-analysis-module">Grammar Analysis Module<a class="headerlink" href="#grammar-analysis-module" title="Permanent link">¶</a></h3>
+<p>The Grammar Analysis Module allows users to explore grammatical variation across different varieties of English through interactive visualizations and statistical analyses. You can access it by clicking "Grammar Sets" in the navigation.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_grammar_analysis_module.png" data-desc-position="bottom"><img alt="Grammar Analysis Module" src="../img/UI_grammar_analysis_module.png"></a></p>
+<h4 id="available-functions">Available Functions<a class="headerlink" href="#available-functions" title="Permanent link">¶</a></h4>
+<p>Below is a description of all major buttons and UI elements in the Grammar Analysis module:</p>
+<h4 id="main-tabs">Main Tabs<a class="headerlink" href="#main-tabs" title="Permanent link">¶</a></h4>
+<p>The main content in the middle of the dashboard contains multiple tabs.</p>
+<ul>
+<li><strong>Plot View</strong>: Shows the selected grammar visualization. In Participant Similarity mode, switch between the participant similarity plot, group comparison, and neighbourhood purity views. Group Comparison uses the same settings as the UMAP rendering.</li>
+<li><strong>Sociodemographic Details</strong>: Displays participant information and summary plots. These plots update automatically upon changing settings in the UI.</li>
+<li><strong>Grammar Items</strong>: Shows a table of all grammar items and metadata. This table supports dynamic filtering, and can also be used for modifying the selected items in the grammar items tree.</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_tabs_main_view.png" data-desc-position="bottom"><img alt="Tabs in main content" src="../img/UI_tabs_main_view.png"></a></p>
+<h4 id="interactive-plot-controls">Interactive Plot Controls<a class="headerlink" href="#interactive-plot-controls" title="Permanent link">¶</a></h4>
+<p>All plots in the dashboard are created using Plotly, which provides interactive controls for exploring and manipulating visualizations. These controls appear in a toolbar when you hover over any plot.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_plotly_modebar.png" data-desc-position="bottom"><img alt="Plotly mode bar" src="../img/UI_plotly_modebar.png"></a></p>
+<p><strong>Available Controls:</strong></p>
+<ul>
+<li><strong>Download plot as SVG</strong>: Save the current view of the plot as a vector image</li>
+<li><strong>Zoom</strong>: Click and drag to zoom into a specific region of the plot</li>
+<li><strong>Pan</strong>: Move the plot around after zooming (shift + click and drag, or use the pan tool)</li>
+<li><strong>Box Select</strong>: Click and drag to select multiple data points in a rectangular region</li>
+<li><strong>Lasso Select</strong>: Draw a freeform selection around data points (used for custom group comparison)</li>
+<li><strong>Zoom In/Out</strong>: Incremental zoom controls</li>
+<li><strong>Autoscale</strong>: Reset the plot to its original view and scale</li>
+<li><strong>Reset axes</strong>: Return to the default axis ranges</li>
+<li><strong>Show/Hide Legend Items</strong>: Click on legend entries to hide/show specific varieties or groups</li>
+</ul>
+<p><strong>Hover Information:</strong></p>
+<p>Hovering over data points in plots displays an overlay with additional information such as the participant ID, variety, gender, age, etc.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_plotly_hoverinfo.png" data-desc-position="bottom"><img alt="Hover Info" src="../img/UI_plotly_hoverinfo.png"></a></p>
+<p><strong>Tips:</strong></p>
+<ul>
+<li>Double-click on the plot to reset zoom and pan</li>
+<li>Click legend items once to hide/show them; double-click to isolate a single item</li>
+<li>Use the box or lasso select tools in combination with the UMAP group buttons for custom analyses</li>
+<li>The download function captures the current state of the plot, including any zoom or pan adjustments</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_plotly_legend_clicked.png" data-desc-position="bottom"><img alt="Plotly legend clicked" src="../img/UI_plotly_legend_clicked.png"></a></p>
+<h4 id="analysis-type-selector">Analysis Type Selector<a class="headerlink" href="#analysis-type-selector" title="Permanent link">¶</a></h4>
+<p>This switch controls the analysis mode. Users can choose between "Participant Similarity" and "Item Ratings" plots. </p>
+<p>In <strong>Participant Similarity</strong> mode, the dashboard uses <a href="https://umap-learn.readthedocs.io/en/latest/">UMAP</a> to show similarities across many items at once. The available views include the participant similarity plot, <strong>Group Comparison</strong>, which ranks items by Kruskal-Wallis ε², and <strong>Neighbourhood Purity</strong>, which summarizes label patterns among participants' nearest neighbours. Users can compare groups by selectively hiding varieties or by using the lasso tool to create custom groups. For detailed instructions, see <a href="#custom-group-comparison">custom group comparison</a>.</p>
+<p>Hovering over a participant also shows their languages used at home and their mother's and father's native languages. Missing language information is shown as "Not available". These fields are included in UMAP coordinate exports.</p>
+<p>In the mode <strong>"Item Ratings"</strong>, users can compare the ratings of specific features individually. This mode is recommended when working with a smaller number of features, as it offers more dedicated tools for exploring individual variables. Some plot modes have limits on how many items and varieties can be displayed; the dashboard issues a warning notification when such a limit is reached.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_analysis_type_selector.png" data-desc-position="bottom"><img alt="Analysis type selector" src="../img/UI_analysis_type_selector.png"></a></p>
+<h4 id="render-plot">Render Plot<a class="headerlink" href="#render-plot" title="Permanent link">¶</a></h4>
+<p>This button generates the plot based on the user input.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_plot_buttons.png" data-desc-position="bottom"><img alt="Plot buttons" src="../img/UI_plot_buttons.png"></a></p>
+<h4 id="umap-group-buttons-visible-in-participant-similarity-mode">UMAP Group Buttons (visible in "Participant Similarity" mode)<a class="headerlink" href="#umap-group-buttons-visible-in-participant-similarity-mode" title="Permanent link">¶</a></h4>
+<p>These buttons facilitate custom group comparisons or excluding outliers from the selection. They all require a lasso selection of data points via the lasso tool in the mode bar at the top of the participant similarity plot as input. </p>
+<p>The "Add Group" and "Clear Group" buttons override the default variety-based grouping of the "Compare Selected Groups" function. More detailed instructions can ben found in the section <a href="#custom-group-comparison">custom group comparison</a>.</p>
+<p>The "Deselect Lasso Selection" and "Select Only Lasso Selection" buttons modify the selection in the participants tree. These functions are helpful for deselecting outliers visible in the dimensionality reduction.</p>
+<ul>
+<li><strong>Add Group</strong>: Add a group of participants for comparison.</li>
+<li><strong>Clear Groups</strong>: Remove all defined groups.</li>
+<li><strong>Select Only Lasso Selection</strong>: Select only participants currently selected via lasso tool.</li>
+<li><strong>Deselect Lasso Selection</strong>: Deselect participants selected via lasso tool.</li>
+<li><strong>Compare Selected Groups</strong>: Rank items by <strong>Kruskal-Wallis ε²</strong> for an exploratory comparison. <strong>Plot</strong> shows per-group mean ratings with confidence intervals and an effect-size trace. <strong>Table</strong> lists all ranked items with metadata, effect sizes, per-group means and response counts. It also identifies the data source and supports CSV download.</li>
+</ul>
+<h4 id="participant-selection">Participant Selection<a class="headerlink" href="#participant-selection" title="Permanent link">¶</a></h4>
+<p>Participants can be selected via the participant tree, either by clicking the checkboxes in the tree, by using presets or by using the buttons. Additionally, users can use the "Advanced Filters" section to select participants based on their sociodemographic details. </p>
+<p>Tree group labels show the selected and total counts (for example, <code>20/30</code>). Counts update in the browser as the selection changes.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_participant_selection.png" data-desc-position="bottom"><img alt="Participant tree" src="../img/UI_participant_selection.png"></a></p>
+<ul>
+<li><strong>Select All</strong>: Select all participants in the tree.</li>
+<li><strong>Deselect All</strong>: Deselect all participants.</li>
+<li>
+<p><strong>Quick Selection</strong>: Batch select by variety, age, gender, completeness, or balanced groups. Available presets for common selections:</p>
+<ul>
+<li><strong>ENL</strong>: Select all L1 varieties (England, Scotland, US, Ireland)</li>
+<li><strong>ESL</strong>: Select all L2 varieties (Gibraltar, India, Malta, Puerto Rico)</li>
+<li><strong>EFL</strong>: Select all EFL varieties (Austria, Germany, Slovenia, Sweden)</li>
+<li><strong>Balanced</strong>: Select a balanced sample across all varieties</li>
+<li><strong>Age Groups</strong>: Select participants from specific age groups</li>
+<li><strong>Gender</strong>:<ul>
+<li>Female: Select all female participants</li>
+<li>Male: Select all male participants</li>
+<li>Balanced: Select a gender-balanced sample across all varieties</li>
+<li>Balanced per Variety: Select a gender-balanced sample within each variety</li>
+</ul>
+</li>
+<li><strong>Missing values</strong>: Select participants with 0%, &lt;5% or &lt;10% of missing values</li>
+<li><strong>Modify current selection — Balance by variety</strong>: Keep the same number of currently selected participants in each represented variety, matching the smallest selected variety. Larger varieties are sampled reproducibly; no previously unselected participants are added. The current regional mapping and AI settings apply.</li>
+</ul>
+</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_participant_quick.png" data-desc-position="bottom"><img alt="Participant quick selection" src="../img/UI_participant_quick.png"></a></p>
+<ul>
+<li><strong>Advanced Filters</strong>: Filter participants by gender, age, variety ratio, and main variety.</li>
+<li><strong>Apply Filters</strong>: Apply selected participant filters. This overrides the current selection in the participant tree.</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_participant_advanced.png" data-desc-position="bottom"><img alt="Participant advanced selection" src="../img/UI_participant_advanced.png"></a></p>
+<h5 id="advanced-regional-mapping">Advanced Regional Mapping<a class="headerlink" href="#advanced-regional-mapping" title="Permanent link">¶</a></h5>
+<p>The switch "Advanced regional mapping" applies a custom variety mapping to participants based on the <code>advanced_regional_mapping.csv</code> file. For each participant listed in that file, their <code>MainVariety</code> is replaced with the value specified in the CSV. Participants not listed in the file keep their original <code>MainVariety</code> unchanged. This allows fine-grained regional splits beyond the standard variety categories (e.g. splitting England into sub-regional varieties).</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_regional_mapping.png" data-desc-position="bottom"><img alt="Regional mapping activated" src="../img/UI_regional_mapping.png"></a></p>
+<h5 id="ai-generated-participants">AI-Generated Participants<a class="headerlink" href="#ai-generated-participants" title="Permanent link">¶</a></h5>
+<p>The switch "Include AI-generated participants" adds LLM-generated participants to the dataset. These participants were created by Deckert, Katharina and Fabian Vetter (in preparation), who prompted large language models to act as speakers of different varieties of English and fill in the BSLVC questionnaire. The goal of this extension is to investigate how varieties of English are encoded in modern LLMs. AI-generated participants are displayed using toned-down pastel colors and are prefixed with "AI-GPT-" in the legend and hover information.</p>
+<h4 id="grammar-item-selection">Grammar Item Selection<a class="headerlink" href="#grammar-item-selection" title="Permanent link">¶</a></h4>
+<p>All grammar items can be selected in the grammar items tree. They are first grouped by mode, then by feature group. Items can be either selected by clicking the checkboxes, by using presets or the buttons above the tree, or via the grammar items table in the main view. The getting started section in the app describes how the grammar items table can be used for custom item selections.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_grammar_selection.png" data-desc-position="bottom"><img alt="Grammar items tree" src="../img/UI_grammar_selection.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_grammar_items_table.png" data-desc-position="bottom"><img alt="Grammar items table" src="../img/UI_grammar_items_table.png"></a></p>
+<ul>
+<li><strong>Select All</strong>: Select all grammar items.</li>
+<li><strong>Deselect All</strong>: Deselect all grammar items.</li>
+<li><strong>Flagged</strong>: Deselect flagged items. See <a href="#flagged-items">flagged items</a> for more information. Currently the following items are flagged: 'M19', 'J23', 'C21', 'C14' and 'A4' for use of currency; 'E22', 'D12' and 'E6' for different renderings of the item in some varieties.  </li>
+<li><strong>Select a Preset</strong>: Multi-select dropdown for item presets (mode, feature groups, eWAVE feature groups).</li>
+<li>
+<p><strong>Advanced Options</strong>:</p>
+<ul>
+<li><strong>Use item difference (spoken-written)</strong>: Toggle to use difference between item pairs. Most items feature in the spoken and the written section of the BSLVC. These features are referred to as <em>twin items</em>. If this switch is set to true, the interface calculates the difference of the ratings for twin items (spoken - written) for each participant and uses this value for all subsequent plots. Naturally, items that feature only in the written section are excluded.</li>
+<li><strong>Use perceptual scale</strong>: The data are transformed from their ordinal values (0-5) to a perceptual scale: 0 (no-one) =&gt; 0%, 1 (few) =&gt; 11%, 2 (some) =&gt; 27%, 3 (many) =&gt; 67%, 4 (most) =&gt; 81%, 5 (everyone) =&gt; 100%. For a discussion and more information, see Sönning, Lukas. 2024. Ordinal response scales: Psychometric grounding for design and analysis. Research Methods in Applied Linguistics 3(3). 100156. https://doi.org/10.1016/j.rmal.2024.100156.</li>
+<li><strong>Use imputed data</strong>: Toggle between imputed and raw data. UMAP always uses imputed data. Group comparison follows the switch and drops missing responses item-wise. See <a href="#data-imputation">Data Imputation</a> for details.</li>
+<li><strong>Toggle Written-Only</strong>: Toggle items which feature only in the written section.</li>
+<li><strong>Currency/Unit</strong>: Toggle currency/unit items.</li>
+</ul>
+</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_grammar_tree_advanced.png" data-desc-position="bottom"><img alt="Grammar items advanced" src="../img/UI_grammar_tree_advanced.png"></a></p>
+<h4 id="umap-settings">UMAP Settings<a class="headerlink" href="#umap-settings" title="Permanent link">¶</a></h4>
+<p>The UMAP Settings allow the user to tweak the UMAP hyperparameters, as well as the distance metric used, whether to standardize the participant ratings and the coloring.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_umap_settings.png" data-desc-position="bottom"><img alt="UMAP settings" src="../img/UI_umap_settings.png"></a></p>
+<ul>
+<li><strong>Color</strong>: Select coloring variable (Variety, Variety type, Gender). This setting does not trigger a re-render of the plot and can be changed after rendering the plot. The colors shown in the UMAP (including custom ones) are reused in the Comparison plot when no custom groups are selected; if Gender or Variety type is selected here when clicking Compare, these are used as the comparison groups instead of varieties.</li>
+<li><strong>Distance metric</strong>: Choose metric (Cosine, Euclidean, Manhattan).</li>
+<li><strong>Normalize participant ratings</strong>: Dropdown to apply normalization to each participant's rating vector before computing UMAP or the distance matrix. Each option removes a different source of variance, so UMAP distances end up reflecting different aspects of the data. Options:<ul>
+<li><strong>No normalization</strong> (default): Ratings are used as-is. Retains all information — item main effects, subject main effects, and their interaction — so distances can be dominated by overall response tendency (e.g. one group uses the scale less) or by items with systematically different means.</li>
+<li><strong>Mean center (subject-wise)</strong>: Subtracts each participant's mean rating. <em>Removes</em> subject main effect (overall leniency / severity). UMAP distances reflect the <em>within-subject profile shape</em> — which items a participant rates relatively higher or lower. Loses absolute intensity; may increase the influence of idiosyncratic noise.</li>
+<li><strong>Mean center (item-wise)</strong>: Subtracts each item's mean rating. <em>Removes</em> item main effect (item baseline). UMAP distances reflect deviations from item baselines; subject overall tendency is still present, so group separation can reflect response-range differences.</li>
+<li><strong>Residuals / Double mean center (item-wise + subject-wise)</strong>: Subtracts both item and subject means and adds back the grand mean. <em>Removes</em> both item and subject main effects; retains only the subject–item interaction component. UMAP distances reflect how each subject's item-specific deviations differ from what subject + item marginals would predict.</li>
+<li><strong>Z-score (subject-wise)</strong>: Standardizes each participant's ratings to mean 0 and standard deviation 1. <em>Removes</em> subject mean and subject variance scale. UMAP distances reflect within-subject standardized contrasts, making participants comparable in relative terms. Low-variance subjects can produce disproportionately large standardized deviations.</li>
+<li><strong>Z-score (item-wise)</strong>: Standardizes each item's ratings across participants to mean 0 and standard deviation 1. <em>Removes</em> item mean and item variance scale. Prevents high-variance items from dominating; differences are expressed in SD units per item. Noisier items may still drive structure after scaling.</li>
+<li><strong>L2-normalization (subject-wise)</strong>: Scales each participant's vector to unit Euclidean norm. <em>Removes</em> magnitude; keeps direction. UMAP distances reflect the composition of responses across items (spherical / cosine geometry). Compatible with cosine distance. If the magnitude of extreme responses matters substantively, it is removed by construction.</li>
+<li><strong>Mean center rows + L2-normalization (subject-wise)</strong>: Subtracts subject mean, then L2-normalizes. <em>Removes</em> subject mean and all magnitude; keeps centered direction. Targets deviation-from-mean pattern while ignoring overall level and scale. Sensitive to missingness and centering choices.</li>
+</ul>
+</li>
+<li><strong>Use density-preserving embedding (DensMAP)</strong>: Checkbox for DensMAP (https://umap-learn.readthedocs.io/en/latest/densmap_demo.html). By default, UMAP does not preserve densities of clusters well. DensMAP tries to preserve the density of clusters when reducing dimensionality. Compatible with both 2D and 3D modes. Helpful for identifying outliers.</li>
+<li><strong>DensMAP lambda (dens_lambda)</strong>: Slider visible only when DensMAP is enabled. Controls the relative weight of the density-preserving loss term versus the standard UMAP embedding loss. Higher values enforce stronger density preservation at the potential cost of global structure quality. Range: 0.1–10.0, default: 2.0.</li>
+<li><strong>3D UMAP (experimental)</strong>: Renders the embedding in three dimensions. Lasso selection is not available in 3D mode.</li>
+<li><strong>4D UMAP — two linked scatter plots</strong>: Computes four UMAP dimensions and displays them as two side-by-side scatter plots: dimensions 1 &amp; 2 on the left and dimensions 3 &amp; 4 on the right. The two plots are linked — legend clicks show/hide the corresponding traces in both plots simultaneously, and lasso/box selections in one plot are mirrored to the other so that group additions and "Select Only Lasso" always capture the full four-dimensional neighbourhood. Mutually exclusive with 3D mode.</li>
+<li><strong>Show binned density contours</strong>: Checkbox to overlay 2D density contours on the UMAP plot. The contours are generated with Plotly <code>Histogram2dContour</code> (bin-based density contours, not KDE). When enabled, filled contour regions are drawn behind the scatter points for each variety, visualizing where participant points are concentrated in the embedding space. Since standard UMAP does not explicitly preserve high-dimensional density, contour levels should be interpreted cautiously unless DensMAP is enabled. Contour visibility is linked to the legend: hiding a variety via the legend also hides its contours. This option can be toggled at any time without re-rendering the plot. In 4D mode, contours are shown in both subplots. Not available in 3D mode.</li>
+<li><strong>Number of neighbours</strong>: Slider for UMAP hyperparameter. Check the UMAP docs for more info.</li>
+<li><strong>Minimal distance</strong>: Slider for UMAP hyperparameter. Check the UMAP docs for more info.</li>
+</ul>
+<h4 id="group-colors">Group Colors<a class="headerlink" href="#group-colors" title="Permanent link">¶</a></h4>
+<p>Open <strong>Group Colors</strong> in the right-hand options bar after rendering a plot to change the colors of the varieties or genders present in it. The controls apply to UMAP points, grammar mean and participant-mean box plots, and lexical dot, faceted and average plots when grouped by variety or gender. Variety type (ENL/ESL/EFL) colors can be edited for the UMAP and for grammar item plots grouped by variety type, which now use the same ENL/ESL/EFL default colors. Other color encodings, including rating distributions and heatmaps, are not changed. For item and lexical plots, the controls reflect the settings used for the last rendered plot.</p>
+<p>Changes are applied in the browser without recomputing the data. Custom colors are shared between the Grammar and Lexical pages and remembered in the browser across visits. <strong>Reset all group colors</strong> removes all saved variety and gender overrides and restores each plot's original defaults. UMAP density contours always represent varieties; when points are colored by gender or variety type, their contour colors remain variety-based.</p>
+<h4 id="umap-quality-metrics">UMAP Quality Metrics<a class="headerlink" href="#umap-quality-metrics" title="Permanent link">¶</a></h4>
+<p>After each UMAP render, two embedding quality metrics are displayed with the plot. Both values are between 0 and 1; higher is better. They are computed using k = <em>n_neighbours</em> (the same value used for the UMAP embedding).</p>
+<ul>
+<li><strong>Trustworthiness</strong>: Measures how many of each point's k nearest neighbours in the low-dimensional plot were also close in the original high-dimensional space. A low value indicates that the plot introduces false closeness — points that appear nearby were not actually similar.</li>
+<li><strong>Continuity</strong>: The complement of trustworthiness: measures how many true high-dimensional neighbours remain close in the plot. A low value indicates that genuinely similar participants have been pulled apart in the embedding.</li>
+</ul>
+<h4 id="neighbourhood-purity">Neighbourhood Purity<a class="headerlink" href="#neighbourhood-purity" title="Permanent link">¶</a></h4>
+<p>The <strong>Neighbourhood Purity</strong> view asks: when participants give similar usage estimates, do they also belong to the same group? For each participant, the dashboard finds their <em>k</em> most similar <strong>other</strong> participants (their neighbours) and counts how many share their group label. For example, if 6 of 10 neighbours belong to the same variety, that participant's purity is 60%.</p>
+<p>To try it, select <strong>Participant Similarity</strong>, choose a few varieties, select the <strong>Spoken section</strong> under Grammar Items, and click <strong>Flagged</strong> to remove flagged items. Click <strong>Render Plot</strong>, then select <strong>Neighbourhood Purity</strong>. The example below uses England, Germany and India with the remaining spoken items.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_purity_spoken_items.png" data-desc-position="bottom"><img alt="Spoken grammar items selected after removing flagged items" src="../img/UI_purity_spoken_items.png"></a></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_neighbourhood_purity_example.png" data-desc-position="bottom"><img alt="Neighbourhood purity results for England, Germany and India" src="../img/UI_neighbourhood_purity_example.png"></a></p>
+<p><strong>Reading the summary:</strong></p>
+<ul>
+<li><strong>Mean purity</strong> at the top is the average participant score, giving each labelled participant equal weight. The <strong>Mean purity</strong> in each table row is the average for that group.</li>
+<li><strong>Chance</strong> is the same-group percentage expected if group labels were randomly shuffled while group sizes stayed the same. A larger group has a higher chance level because more neighbours could belong to it.</li>
+<li><strong>Difference (pp)</strong> is mean purity minus chance, in percentage points. In the example, Germany's 60.8% purity and 27.7% chance give a difference of +33.1 percentage points. A value near zero means little more same-group mixing than expected by chance; a positive value indicates more, and a negative value indicates less.</li>
+<li>An asterisk marks a group with fewer than <em>k + 1</em> participants: it is too small for every one of its <em>k</em> neighbours to belong to the same group.</li>
+</ul>
+<p><strong>Reading neighbour composition:</strong> Each row represents participants in that group; the columns show which groups their neighbours belong to. In the example, 8.1% of England participants' neighbours are from Germany. The same-group cells on the diagonal repeat the group mean purities. Each row adds up to 100% before rounding.</p>
+<p>The group label is normally the participant's main variety, even when points are coloured by gender. If points are coloured by <strong>Variety type</strong>, the labels are the recorded ENL/ESL/EFL types, including corresponding AI types. Participants without an eligible label are excluded as both participants and neighbours, even if an unclear variety is displayed as “Other”.</p>
+<p>Neighbours are found from the selected, imputed ratings using the same normalization and distance metric as the UMAP fit, <strong>not</strong> from distances in the plotted UMAP. Changing the embedding or hiding points does not change the neighbourhoods for the same input. The number of neighbours <em>k</em> follows the UMAP neighbour setting, limited to one less than the number of labelled participants; at least two labelled participants are needed. Ties at the cutoff can make the choice of neighbours non-unique. The optional <strong>Size points by neighbourhood purity</strong> setting makes higher-purity points larger without changing their positions or colours.</p>
+<p>Purity describes a pattern; it does not explain its cause or prove that varieties form distinct classes. Also, <a href="#data-imputation">imputation</a> uses main variety as a predictor, so imputed ratings can contribute to same-variety similarity.</p>
+<h4 id="item-plot-settings">Item Plot Settings<a class="headerlink" href="#item-plot-settings" title="Permanent link">¶</a></h4>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_confidence_interval_method.png" data-desc-position="bottom"><img alt="Item plot settings, including the confidence interval method" src="../img/UI_confidence_interval_method.png"></a></p>
+<ul>
+<li>
+<p><strong>Plot mode</strong>: Select plot type for visualizing grammar items:</p>
+<ul>
+<li><strong>Mean (95% CI)</strong>: Show group means and confidence intervals offset vertically around each item label to reduce overplotting.</li>
+<li><strong>Mean (95% CI - split varieties)</strong>: Show means and confidence intervals on separate item-group rows. This limits how many items and groups can be displayed.</li>
+<li><strong>Mean (written-spoken comparison)</strong>: Show written (<code>w</code>) and spoken (<code>s</code>) means on the same row for each selected twin pair. A dashed line connects them when the spoken mean is lower than the written mean; a solid line indicates a higher spoken mean. Equal means share a position, with the letters separated vertically. A selected item without a selected twin or a group without both ratings appears alone. No confidence intervals are shown. Disable item differences to use this view.</li>
+<li><strong>Diverging stacked bars</strong>: Show the distribution of ratings for each feature in a diverging stacked barchart. The white circle marks the 50th percentile of each bar's responses; hover over it to see the numerical median and response count. The horizontal axis represents response percentages, not rating values, so the circle's position is not the numerical median. With an even number of responses, the median is the average of the two middle ratings and can fall between categories. When the perceptual scale is enabled, the median is calculated after converting the individual ratings to percentages. Hiding ratings via the legend does not change the median or marker position, which always represent all responses.</li>
+<li><strong>Informant mean of selected features (boxplot)</strong>: Calculates a mean rating across all selected features for each participant and displays the distribution of these means in a boxplot.</li>
+<li><strong>Correlation matrix</strong>: Displays a correlation matrix showing the pairwise correlations between the selected features.</li>
+<li><strong>Missing values heatmap</strong>: Displays a heatmap indicating the presence of missing values across the selected features.</li>
+<li><strong>Twin correlation</strong>: Displays the spearman rank correlation for twin items per group. Only available if "Use item difference (spoken-written)" is enabled.</li>
+</ul>
+</li>
+<li>
+<p><strong>Group by</strong>: Select grouping variable (Variety, Variety type, Gender).</p>
+</li>
+<li><strong>Sort by</strong>: Sort items by mean, standard deviation, IQR, Kruskal-Wallis group effect, or alphabetically. In <strong>Mean (written-spoken comparison)</strong>, the spoken-minus-written difference is also available. It uses each selected item's twin even when that twin is not selected, and averages the group differences with equal weight. Only groups with ratings for both items contribute; items without a calculable difference appear at the bottom. Differences increase from bottom to top and use the selected rating scale.</li>
+<li><strong>Confidence interval method</strong>: Choose the method for mean-plot intervals and CI-bearing exports; render the plot again to apply changes. See <a href="#confidence-interval-methods">Confidence interval methods</a>.</li>
+</ul>
+<h4 id="group-comparison-settings">Group Comparison Settings<a class="headerlink" href="#group-comparison-settings" title="Permanent link">¶</a></h4>
+<p>Group comparison is available in <strong>Participant Similarity</strong> mode. Items are ranked by the Kruskal-Wallis effect size ε² = H / (n − 1), where H is the rank-based test statistic and n is the number of observations used for the item. Higher values indicate greater differences in ranks between groups.</p>
+<ul>
+<li><strong>Filter by Average Rating</strong>: Show only items for which all group means fall within the selected range.</li>
+<li><strong>Confidence interval method</strong>: Choose how group comparison plot intervals are calculated; compare the groups again to apply changes.</li>
+</ul>
+<h4 id="confidence-interval-methods">Confidence interval methods<a class="headerlink" href="#confidence-interval-methods" title="Permanent link">¶</a></h4>
+<p>The Grammar and Lexical controls offer the following 95% intervals:</p>
+<ul>
+<li><strong>Normal approximation</strong> (default): mean ± 1.96 × sample standard deviation / √n. This preserves the previous dashboard calculation.</li>
+<li><strong>Student's t</strong>: mean ± t(0.975, n − 1) × sample standard deviation / √n.</li>
+<li><strong>Participant bootstrap</strong>: percentile interval from 2,000 resamples of participants with replacement, using a fixed random seed for reproducibility. For item differences, the already calculated participant-level difference is resampled.</li>
+</ul>
+<p>For individual items, n is the number of valid numeric participant ratings in the displayed group. Intervals are not available with fewer than two observations. The Grammar item plots and their exports clip bounds to the rating scale; the group comparison does not. Lexical intervals are not clipped.</p>
+<p>For the Lexical <strong>Averaged across items</strong> plot, normal and t intervals use variation <strong>across item means</strong>, with equal weight per item. The participant bootstrap instead resamples participants with at least one numeric selected-item rating and recomputes the equally weighted item means, preserving each participant's ratings together. It therefore measures participant-sampling uncertainty rather than item-to-item variation; these intervals answer different questions. Individual items absent from a resample are omitted from that resample's average.</p>
+<p>Ratings are ordinal and participants need not be a random sample. These intervals are descriptive and do not by themselves establish population-level inference. In particular, groups with few participants may have unstable bootstrap intervals; 2,000 resamples reduce simulation noise but cannot compensate for a small sample. Existing missing-data exclusions and imputation choices continue to apply.</p>
+<h4 id="advanced-actions">Advanced Actions<a class="headerlink" href="#advanced-actions" title="Permanent link">¶</a></h4>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_advanced_actions.png" data-desc-position="bottom"><img alt="Advanced actions" src="../img/UI_advanced_actions.png"></a></p>
+<h5 id="data-export">Data Export<a class="headerlink" href="#data-export" title="Permanent link">¶</a></h5>
+<p>The data export section provides multiple options for exporting your selection:</p>
+<ul>
+<li><strong>Export Data</strong>: Download current data selection with flexible format options:</li>
+<li><strong>Include sociodemographic data</strong> (checked by default): When enabled, includes participant metadata columns (Age, Gender, MainVariety, etc.) in the export. When disabled, exports only InformantID and rating data.</li>
+<li><strong>Include item metadata</strong> (unchecked by default): When enabled, transposes the data so items become rows and participants become columns, with item metadata columns (section, feature, group, sentence, etc.) added at the beginning.</li>
+<li><strong>Combined options</strong>:<ul>
+<li>Neither checked: Minimal export (InformantID + ratings only)</li>
+<li>Only sociodemographic: Standard wide format (participants as rows, items as columns, with participant metadata)</li>
+<li>Only item metadata: Transposed format (items as rows, participants as columns, with item metadata)</li>
+<li>Both checked: Transposed format with participant metadata as header rows</li>
+</ul>
+</li>
+<li><strong>Export Distance Matrix</strong> (visible only in Participant Similarity mode): Downloads a pairwise distance matrix using the same settings as the UMAP plot (distance metric, standardization, selected participants and items). Participant IDs are used as both row and column labels.</li>
+<li><strong>Export UMAP Coordinates</strong> (visible only in Participant Similarity mode): Downloads the exact coordinates currently passed to the Plotly UMAP figure as a ZIP archive containing:<ul>
+<li><code>umap_coordinates_&lt;timestamp&gt;.csv</code>: Point-level coordinates and metadata, including hidden points. Coordinate columns are named <code>umap_dim1</code> and <code>umap_dim2</code> (standard 2D), <code>umap_dim1</code>–<code>umap_dim3</code> (3D mode), or <code>umap_dim1</code>–<code>umap_dim4</code> (4D mode). In 4D mode, dimensions 3 and 4 are retrieved from the paired subplot.</li>
+<li><code>neighbourhood_purity</code> gives each participant's score (blank if undefined); <code>purity_group</code>, <code>purity_group_label</code> and <code>purity_k</code> give their group, the label field used and the effective number of labelled neighbours.</li>
+<li><code>umap_coordinates_&lt;timestamp&gt;_log.txt</code>: Export metadata including timestamp, selections, UMAP settings, normalization mode, and the purity label field and effective <em>k</em>.</li>
+<li>The CSV includes visibility flags so hidden traces and zero-opacity points can be identified (<code>hidden_by_legend</code>, <code>hidden_by_opacity</code>)</li>
+</ul>
+</li>
+<li><strong>Download Aggregated Item Data</strong> (visible only in Item Ratings mode): Downloads aggregated statistics for the currently displayed item plot as a ZIP archive containing:</li>
+<li><code>aggregated_data.csv</code>: Mean ratings, confidence intervals, standard deviations, medians, missing value counts, and participant counts for each item-group combination</li>
+<li><code>participant_group_mapping.csv</code>: Mapping of participant IDs to their assigned groups</li>
+<li><code>sociodemographic_summary.csv</code>: Sociodemographic summary statistics (mean age, gender distribution, etc.) for each group</li>
+<li><code>log.txt</code>: Export metadata including timestamp, selections, and settings used</li>
+</ul>
+<h5 id="settings">Settings<a class="headerlink" href="#settings" title="Permanent link">¶</a></h5>
+<ul>
+<li><strong>Copy Settings</strong>: Copy the participant and item selections, item and UMAP options (including Group Comparison settings), participant-source switches, and custom group colors to the clipboard as a base64-encoded JSON code. This code can be shared or saved in a text file for later use.</li>
+<li><strong>Paste Settings</strong>: Paste a code created with "Copy Settings" to restore its supported settings, including participant selections in a new browser session. Unknown settings are discarded and values no longer supported by the current interface fall back to safe defaults.</li>
+<li><strong>Save Settings</strong>: Save current settings locally. Helpful for temporarily saving the settings.</li>
+<li><strong>Restore Settings</strong>: Restore previously saved settings with the "Save Settings" function.</li>
+</ul>
+<h4 id="custom-group-comparison">Custom Group Comparison<a class="headerlink" href="#custom-group-comparison" title="Permanent link">¶</a></h4>
+<p>Custom group comparison allows you to compare groups of participants beyond the default variety-based grouping. This is particularly useful for analyzing subgroups or excluding outliers. You should select at least two groups. Newly added groups will be indicated with symbols. Data points that are hidden by clicking on the variety names in the plot legend will not be taken into account when groups are compared.</p>
+<p><strong>How to create custom groups:</strong></p>
+<ol>
+<li>Render a UMAP plot with your desired participants and settings</li>
+<li>Use the lasso tool in the plot's mode bar to select a group of participants
+<a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_custom_groups_lasso.png" data-desc-position="bottom"><img alt="Lasso tool in Plotly" src="../img/UI_custom_groups_lasso.png"></a>
+<a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_custom_groups_lasso_selection.png" data-desc-position="bottom"><img alt="Lasso selection" src="../img/UI_custom_groups_lasso_selection.png"></a></li>
+<li>Click "Add Group" to save the selected participants as a group
+<a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_custom_groups_lasso_button.png" data-desc-position="bottom"><img alt="Adding a group" src="../img/UI_custom_groups_lasso_button.png"></a></li>
+<li>Repeat steps 2-3 to add additional groups (if desired)</li>
+<li>Click "Compare Selected Groups" to rank items by Kruskal-Wallis ε².</li>
+</ol>
+<p><strong>Important notes:</strong></p>
+<ul>
+<li>Custom groups override the default variety-based grouping</li>
+<li>The comparison uses the same participants and selected items as the UMAP plot.</li>
+<li>Group comparison uses raw or imputed ratings according to the <strong>Use imputed data</strong> setting.</li>
+<li>Use "Clear Groups" to reset and return to variety-based grouping</li>
+<li>The "Deselect Lasso Selection" and "Select Only Lasso Selection" buttons can be used to refine your participant selection by excluding outliers visible in the UMAP plot</li>
+</ul>
+<h4 id="flagged-items">Flagged Items<a class="headerlink" href="#flagged-items" title="Permanent link">¶</a></h4>
+<p>Some grammar items have been flagged due to various issues that may affect analysis results:</p>
+<p><strong>Currency/Unit Items:</strong>
+- 'M19', 'J23', 'C21', 'C14', 'A4': These items involve currency or unit measurements that may vary by region. An overview which item was used in which version of the questionnaire can be found in the BSLVC resources repo (https://github.com/vetterf/bslvc-resources; coming soon).</p>
+<p><strong>Rendering Issues:</strong>
+- 'E22', 'D12', 'E6', 'M23': These items have different renderings in some varieties:</p>
+<p>E22: <em>This is exactly that I wanted</em>. Our Swedish speaker autocorrected this item to <em>This is exactly what I wanted</em>, effectively turning this into a control item. All other varieties are unaffected.</p>
+<p>D12: <em>I'll tell Jane when I meets her</em>. Our Scottish and Swedish speaker aspirates the <em>ts</em> in <em>meets</em> heavily, thus somewhat blurring the line between the standard use <em>when I meet her</em> and the non-standard <em>when I meets her</em>.</p>
+<p>E6: <em>I'm learning French, because is a beautiful language</em>. Again the rendering by our Scottish speaker blurs the line between non-standard <em>is</em> and <em>it's</em>.</p>
+<p>M23: <em>They are desperately looking for people able to translate the Maltese text in English</em>. In some questionnaires the end of the sentence was cut off or a superfluous <em>their</em> was introduced before <em>English</em>.</p>
+<p>L16: <em>The country must better integrate into the EU</em>. In most older questionnaires (pre 2019), this item reads <em>That country [...]</em>. It appears that the newer <em>the</em>-rendering results in slightly higher ratings. All newer (post 2019) questionnaires use <em>The [...]</em>.</p>
+<p>The "Flagged" button in the Grammar Item Selection section automatically deselects these items. Users should be aware of these issues when interpreting results that include these items.</p>
+<h3 id="lexical-analysis-module">Lexical Analysis Module<a class="headerlink" href="#lexical-analysis-module" title="Permanent link">¶</a></h3>
+<p>The Lexical Analysis Module allows users to explore lexical variation (British vs. American vocabulary preferences) across different varieties of English, age groups, and birth cohorts. You can access it by clicking "Lexical Sets" in the navigation.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_overview.png" data-desc-position="bottom"><img alt="Lexical Analysis Module" src="../img/UI_lexical_overview.png"></a></p>
+<h4 id="data-background">Data Background<a class="headerlink" href="#data-background" title="Permanent link">¶</a></h4>
+<p>Each lexical item asks participants to choose between an American and a British variant (e.g. <em>pacifier</em> vs. <em>dummy</em>). Ratings are recorded on a 5-point Likert scale from <strong>-2 (American)</strong> to <strong>+2 (British)</strong>. Two additional response codes exist:</p>
+<ul>
+<li><strong>NX / NXC</strong> ("uses neither expression"): A valid response indicating the participant does not use either variant. NX/NXC responses are excluded from the mean rating but are counted separately (see <a href="#facet-plot">Facet Plot</a> below).</li>
+<li><strong>ND</strong> ("no data"): Indicates that the participant never had the opportunity to answer this item (e.g. because of questionnaire version differences), as opposed to a genuine missing response. <strong>Participants with an ND response on any of the currently selected lexical items are dropped entirely</strong> from the analysis, so that every facet in the plot is based on the same set of participants. Participants who left an item unanswered (a genuine missing/<code>NULL</code> value, as opposed to ND) are still included in the analysis; the missing value is simply excluded from the mean and counted as "NA" in the hover information.</li>
+</ul>
+<h4 id="available-functions_1">Available Functions<a class="headerlink" href="#available-functions_1" title="Permanent link">¶</a></h4>
+<p>Below is a description of all major buttons and UI elements in the Lexical Analysis module.</p>
+<h4 id="main-tabs_1">Main Tabs<a class="headerlink" href="#main-tabs_1" title="Permanent link">¶</a></h4>
+<ul>
+<li><strong>Plot View</strong>: Shows the faceted lexical item plot together with its download and export controls.</li>
+<li><strong>Sociodemographic Details</strong>: Displays participant information and summary plots for the currently selected participants, mirroring the equivalent tab in the Grammar Analysis module.</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_tabs.png" data-desc-position="bottom"><img alt="Tabs in main content" src="../img/UI_lexical_tabs.png"></a></p>
+<p>The <a href="#interactive-plot-controls">Interactive Plot Controls</a> described for the Grammar Analysis module (zoom, pan, lasso/box select, legend clicks, hover information, SVG export via the Plotly mode bar) apply identically to the lexical facet plot.</p>
+<h4 id="sidebar-collapse">Sidebar Collapse<a class="headerlink" href="#sidebar-collapse" title="Permanent link">¶</a></h4>
+<p>The sidebar (options panel) can be collapsed via the arrow icon in the top-right corner of the main content area, giving the plot more horizontal space. Clicking the icon again restores the sidebar. This mirrors the equivalent control in the Grammar Analysis module.</p>
+<h4 id="selection-overview">Selection Overview<a class="headerlink" href="#selection-overview" title="Permanent link">¶</a></h4>
+<p>A collapsible panel at the top of the sidebar summarizes the current selection: number of participants and items selected, a breakdown of participants by main variety, and a breakdown by gender and age range. This mirrors the "Selection Overview" panel in the Grammar Analysis module.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_selection_overview.png" data-desc-position="bottom"><img alt="Selection overview" src="../img/UI_lexical_selection_overview.png"></a></p>
+<h4 id="render-plot_1">Render Plot<a class="headerlink" href="#render-plot_1" title="Permanent link">¶</a></h4>
+<p>Generates the facet plot based on the current participant selection, item selection, and plot settings described below. While the plot is being computed, the button shows a loading spinner and is disabled to prevent duplicate submissions.</p>
+<h4 id="participant-selection_1">Participant Selection<a class="headerlink" href="#participant-selection_1" title="Permanent link">¶</a></h4>
+<p>Unlike the Grammar Analysis module, the participant tree for the Lexical module only goes down to <strong>Main Variety → Gender → Year of data collection</strong> — individual participants are not listed, since there are too many (&gt;6000) for a fully nested tree to remain usable in the browser.
+The selected/total labels count participants within each selected year group, rather than counting year groups.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_participant_selection.png" data-desc-position="bottom"><img alt="Participant tree" src="../img/UI_lexical_participant_selection.png"></a></p>
+<ul>
+<li><strong>Select All</strong>: Select all participants.</li>
+<li><strong>Deselect All</strong>: Deselect all participants.</li>
+</ul>
+<h4 id="lexical-item-selection">Lexical Item Selection<a class="headerlink" href="#lexical-item-selection" title="Permanent link">¶</a></h4>
+<p>Lexical items are listed in a flat, alphabetically sorted tree (by the British/American label shown).
+The tree's group label shows the selected and total number of items.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_item_selection.png" data-desc-position="bottom"><img alt="Lexical items tree" src="../img/UI_lexical_item_selection.png"></a></p>
+<ul>
+<li><strong>Select All</strong>: Select all lexical items.</li>
+<li><strong>Deselect All</strong>: Deselect all lexical items.</li>
+</ul>
+<h4 id="plot-settings">Plot Settings<a class="headerlink" href="#plot-settings" title="Permanent link">¶</a></h4>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_plot_settings.png" data-desc-position="bottom"><img alt="Plot settings" src="../img/UI_lexical_plot_settings.png"></a></p>
+<ul>
+<li><strong>Plot type</strong>: Dropdown selector for choosing the visualization type:<ul>
+<li><strong>Dot plot</strong> (default): One dot per lexical item and group (Variety or Gender) showing the mean rating with a 95% confidence interval, pooled across all ages. Items are on the Y-axis (American label on the left, British label on the right), the X-axis is the rating from -2 (American) to +2 (British), and a muted line marks 0. "No grouping", the "Globalization Trend" sort and the time axis setting are not available for this plot.</li>
+<li><strong>Faceted by age group</strong>: Faceted plot with one subplot per lexical item, showing ratings across age groups or birth cohorts. Use this to examine variation within each item and to compare trends across multiple items simultaneously.</li>
+<li><strong>Averaged across items</strong>: Single time-series line plot showing the overall mean rating <strong>averaged equally across all selected lexical items</strong> (item-level weighted average: each item contributes equally regardless of missing data).</li>
+<li><strong>Heatmap</strong>: Items (Y-axis) × Varieties (X-axis) two-mode heatmap.</li>
+<li><strong>Mean value mode</strong> (default): Pools all age groups together; cells are colored by absolute mean rating. Items sorted by average across varieties (ascending). Varieties sorted by average across items (ascending).</li>
+<li><strong>Trend mode</strong> (enabled by "Color cells by trend"): For each item×variety pair, computes linear regression slope across age groups/cohorts; cells are colored by trend direction (red=downward trend, blue=upward trend). </li>
+</ul>
+</li>
+<li><strong>Time axis mode</strong>: Segmented control choosing what the x-axis represents (applies to Faceted and Average plots, and to the Heatmap trend computation):<ul>
+<li><strong>Apparent time (age)</strong>: Groups participants into fixed age bins (<code>&lt;20</code>, <code>20-29</code>, <code>30-39</code>, <code>40-49</code>, <code>50-59</code>, <code>60-69</code>, <code>&gt;69</code>), displayed <strong>oldest (left) to youngest (right)</strong>.</li>
+<li><strong>Birth year cohorts</strong>: Computes each participant's approximate birth year as <code>Year of data collection − Age</code>, then groups participants into 10-year cohorts (e.g. <code>1980-1989</code>). Cohorts are derived dynamically from the data actually present in the current selection and are displayed in chronological order (earliest cohort left).</li>
+</ul>
+</li>
+<li><strong>Exclude birth-year cohorts with fewer than 5 datapoints</strong>: Only enabled when "Birth year cohorts" is selected. When checked, any birth-year cohort with fewer than 5 participants (in the current selection) is dropped from the x-axis entirely, for every item and every group, to avoid displaying unreliable single-participant cohorts.</li>
+<li><strong>Sort items by</strong> (Dot and Faceted plots; the Dot plot has no trend sort and defaults to Average): Controls the order of the items (top-to-bottom in the dot plot; left-to-right, top-to-bottom in facets):<ul>
+<li><strong>Globalization Trend</strong>: Fits a locally-weighted regression (LOESS) smoother of the mean rating against age/cohort (combining all genders and varieties, weighted by N), and sorts facets so the item with the steepest "oldest lowest, youngest highest" trend appears top-left.</li>
+<li><strong>Average rating (weighted across groups)</strong>: Sorts facets by each item's overall mean rating, pooling every selected participant's numeric rating regardless of age group, gender, or variety (larger subgroups naturally count proportionally more, since every participant contributes one value).</li>
+<li><strong>Alphabetically</strong>: Sorts facets alphabetically by the item's British/American label.</li>
+</ul>
+</li>
+<li><strong>Group data by</strong> (Dot, Faceted and Average plots; "No grouping" is unavailable for the Dot plot): Controls whether/how each facet/line is split into multiple series:<ul>
+<li><strong>No grouping</strong>: A single line per facet, combining all selected participants.</li>
+<li><strong>Gender</strong>: Two lines per facet (Female / Male). The category "Non-Binary" is dropped as there's too little data.</li>
+<li><strong>Main Variety</strong>: One line per main variety. Default colors reuse the app-wide variety color map where available; other varieties are assigned colors from a larger palette. Use <a href="#group-colors">Group Colors</a> to customize them.</li>
+</ul>
+</li>
+<li><strong>Confidence interval method</strong>: Choose the calculation described under <a href="#confidence-interval-methods">Confidence interval methods</a>. Render the plot again after changing it. The aggregated-data export records and uses the selected method for its per-item, age/cohort-group intervals.</li>
+<li><strong>Show 95% confidence bands</strong> (Faceted and Average plots only; off by default, applied instantly in the browser without re-rendering): Adds a semi-transparent shaded band around each line showing the selected 95% confidence interval (only the band is shown — no markers are drawn at its edges). The dot plot's confidence intervals are always shown.</li>
+<li><strong>Fade markers by share of 'neither' (NX) responses</strong> (Dot, Faceted and Average plots; off by default, applied instantly in the browser without re-rendering): When enabled, marker opacity is scaled down as the share of NX/NXC ("uses neither") responses at that data point increases, following <code>opacity = max(20%, 100% − 2 × NX share)</code>. This visually de-emphasizes points where a large proportion of participants answered that they prefer neither variant.</li>
+<li><strong>Facet columns</strong> (Faceted plot only; hidden otherwise): Number of facet columns per row (1–8). Each facet has a fixed maximum width of 350px, so the resulting plot may need to be scrolled horizontally if many columns are selected.</li>
+<li><strong>Color cells by trend</strong> (Heatmap only): Toggle between mean-value mode (off) and trend-mode (on). When on, enables the "Sort items by Slope" option and activates the time axis selector.</li>
+<li><strong>Sort items by</strong> (Heatmap only): Controls the row order of lexical items in the heatmap:<ul>
+<li><strong>Alphabetically</strong>: Sorts items alphabetically by their British/American label.</li>
+<li><strong>Average</strong> (default): Sorts by average rating across varieties (ascending order — lowest average first).</li>
+<li><strong>Slope</strong> (only in trend mode): Sorts by signed trend (descending — upward trends first, followed by downward trends).</li>
+</ul>
+</li>
+</ul>
+<h4 id="facet-plot">Facet Plot<a class="headerlink" href="#facet-plot" title="Permanent link">¶</a></h4>
+<p>Each facet represents one lexical item. The y-axis is fixed to the -2 (American) to +2 (British) rating scale. The x-axis represents either age groups or birth-year cohorts, depending on the selected time axis mode (see <a href="#plot-settings">Plot Settings</a>). Marker size at each point reflects the number of participants the mean rating is based on (log scale, relative to the largest count in the current selection).</p>
+<p><strong>Hover information</strong> for each point includes:</p>
+<ul>
+<li>The item's American and British variant labels</li>
+<li>The x-axis group (age group or birth cohort)</li>
+<li>The mean rating</li>
+<li>N (number of numeric ratings the mean is based on)</li>
+<li>Number and percentage of "uses neither" (NX/NXC) responses</li>
+<li>Number of missing ("NA") responses</li>
+</ul>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_sample_facet_plot.png" data-desc-position="bottom"><img alt="Facet plot example" src="../img/UI_lexical_sample_facet_plot.png"></a></p>
+<h4 id="averaged-plot">Averaged Plot<a class="headerlink" href="#averaged-plot" title="Permanent link">¶</a></h4>
+<p>The averaged plot shows a single time-series line representing the <strong>item-weighted average</strong> rating across all selected lexical items. Each item contributes equally to the average regardless of missing data or sample-size differences. This provides a high-level view of overall directional change in lexical preferences without per-item detail.</p>
+<ul>
+<li><strong>X-axis</strong>: Age groups or birth-year cohorts (controlled by "Time axis mode")</li>
+<li><strong>Y-axis</strong>: Item-weighted mean rating on the -2 (American) to +2 (British) scale</li>
+<li><strong>Series</strong>: Can be split by Gender or Main Variety (controlled by "Group data by")</li>
+<li><strong>Visual options</strong>: Supports 95% confidence bands and NX opacity encoding (same as faceted plots)</li>
+</ul>
+<p><strong>Hover information</strong> for each point includes:</p>
+<ul>
+<li>The x-axis group (age group or birth cohort)</li>
+<li>The item-weighted mean rating</li>
+<li>N (number of ratings the mean is based on, counting across all items and participants)</li>
+<li>Number and percentage of "uses neither" (NX/NXC) responses</li>
+<li>Number of missing ("NA") responses</li>
+</ul>
+<p>This plot type is useful for identifying overall lexical trends across the entire domain without needing to examine each item separately.</p>
+<h4 id="heatmap-plot">Heatmap Plot<a class="headerlink" href="#heatmap-plot" title="Permanent link">¶</a></h4>
+<p>The heatmap visualizes lexical items (Y-axis) and varieties (X-axis) in a color-coded matrix, with two distinct modes:</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_heatmap_example.png" data-desc-position="bottom"><img alt="Mean-value heatmap for selected lexical items and varieties" src="../img/UI_lexical_heatmap_example.png"></a></p>
+<p><strong>Mean Value Mode (default):</strong>
+- Pools all age groups together
+- Each cell is colored by the absolute mean rating across all participants (yellow→green→blue scale)
+- Items are sorted by average rating across varieties (ascending — lowest average first, indicating more American preference)
+- Varieties are sorted by average rating across items (ascending, like the data overview page)
+- <strong>Time axis selector is disabled</strong> (not applicable when pooling all ages)</p>
+<p><strong>Trend Mode (enabled by "Color cells by trend"):</strong>
+- For each item×variety pair, computes a linear regression slope of ratings across age groups/cohorts
+- Each cell is colored by the trend direction (red=downward trend over time, blue=upward trend over time)
+- Items can be sorted alphabetically, by average rating, or by <strong>signed slope</strong> (only available in trend mode; positive slopes appear before negative slopes)
+- Varieties are sorted by average trend across items (ascending by absolute magnitude)
+- <strong>Time axis selector is enabled</strong> (required to specify whether to use age groups or birth-year cohorts for the slope calculation)</p>
+<p><strong>Hover information</strong> for each cell includes:</p>
+<ul>
+<li>Item British/American labels</li>
+<li>Variety name</li>
+<li><strong>Mean value mode</strong>: Mean rating, N (participant count), distribution of -2/−1/0/+1/+2 responses, NX/NXC count, and missing ("NA") count</li>
+<li><strong>Trend mode</strong>: Linear regression slope value (rate of change per year or cohort)</li>
+</ul>
+<p>The heatmap helps identify which items have higher or lower ratings across varieties and whether trends differ by variety.</p>
+<h4 id="advanced-actions_1">Advanced Actions<a class="headerlink" href="#advanced-actions_1" title="Permanent link">¶</a></h4>
+<ul>
+<li><strong>Download plot data</strong>: Downloads the underlying long-format (one row per participant × item) data used to generate the current facet plot, as a ZIP archive containing the CSV and a log file with export metadata.</li>
+<li><strong>Include sociodemographic data</strong>: When checked, exports below include the full set of sociodemographic columns (Age, Gender, MainVariety, Nationality, languages, education, etc.), mirroring the equivalent option in the Grammar Analysis module. When unchecked, only the lexical item ratings (and InformantID) are exported.</li>
+<li><strong>Export Raw Data</strong>: Downloads the raw, unaggregated lexical item values exactly as stored in the database (e.g. <code>2</code>, <code>ND</code>, <code>NX</code>) for the selected participants and items, as a ZIP archive with a log file.</li>
+<li><strong>Download aggregated data</strong>: Downloads the aggregated statistics (mean, 95% CI, N, NX count/share, missing count) per item × x-axis group × series, as a ZIP archive with a log file.</li>
+</ul>
+<h4 id="sociodemographic-details">Sociodemographic Details<a class="headerlink" href="#sociodemographic-details" title="Permanent link">¶</a></h4>
+<p>Displays participant information for the currently selected participants, in a <strong>Table</strong> and <strong>Plot</strong> view, analogous to the Grammar Analysis module's Sociodemographic Details tab (Age/Gender distribution, main varieties, languages, education profile, etc.).</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../img/UI_lexical_sociodemographic_details.png" data-desc-position="bottom"><img alt="Sociodemographic details" src="../img/UI_lexical_sociodemographic_details.png"></a></p>
+<h2 id="imputed-vs-raw-data-usage">Imputed vs. Raw Data Usage<a class="headerlink" href="#imputed-vs-raw-data-usage" title="Permanent link">¶</a></h2>
+<p>The dashboard provides both imputed and raw (unimputed) data. The "Use imputed data" switch in the Grammar Item Selection controls which version is used. The switch defaults to <strong>off</strong> (raw data). Below is a summary of how each component handles missing data:</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Data used</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>UMAP (Participant Similarity)</strong></td>
+<td>Always <strong>imputed</strong></td>
+<td>UMAP cannot handle missing values. The switch is automatically forced on and disabled when in this mode.</td>
+</tr>
+<tr>
+<td><strong>Group Comparison (Kruskal-Wallis ε²)</strong></td>
+<td>Respects user switch</td>
+<td>Uses whichever state the switch is currently in (raw or imputed). Missing responses are dropped item-wise before each test.</td>
+</tr>
+<tr>
+<td><strong>Group Comparison (table means)</strong></td>
+<td>Respects user switch</td>
+<td>The per-group mean ratings and counts shown in the top features table use whichever data source the switch is set to.</td>
+</tr>
+<tr>
+<td><strong>Item Ratings plots</strong></td>
+<td>Respects user switch</td>
+<td>Works with both raw and imputed data. Raw data is the default.</td>
+</tr>
+<tr>
+<td><strong>Data Export</strong></td>
+<td>Respects user switch</td>
+<td>Exports whichever version the switch is set to.</td>
+</tr>
+<tr>
+<td><strong>Distance Matrix Export</strong></td>
+<td>Always <strong>imputed</strong></td>
+<td>Uses the same data as the UMAP plot.</td>
+</tr>
+<tr>
+<td><strong>UMAP Coordinates Export</strong></td>
+<td>Always <strong>imputed</strong></td>
+<td>Exports the exact coordinate payload from the currently rendered UMAP figure.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="data-imputation">Data Imputation<a class="headerlink" href="#data-imputation" title="Permanent link">¶</a></h2>
+<p>The BSLVC data contain missing values. The data pipeline uses <strong>missForest</strong>, an iterative random forest-based method that estimates missing ratings from observed data. Predictors include other grammar items and the participant's primary variety (<code>MainVariety</code>). The SQLite database stores raw and imputed ratings, and supported analyses use the <strong>Use imputed data</strong> setting (see <a href="#imputed-vs-raw-data-usage">Imputed vs. Raw Data Usage</a>).</p>
+<p>Before imputation, participants with more than <strong>50 missing grammar items</strong> or <strong>25 missing lexical items</strong> are dropped.</p>
+<h2 id="caching-system">Caching System<a class="headerlink" href="#caching-system" title="Permanent link">¶</a></h2>
+<p>The BSLVC Dashboard implements a multi-layered caching strategy to optimize performance and reduce computation time for expensive operations. The caching system consists of two levels: server-side disk cache and browser-side storage.</p>
+<h3 id="server-side-disk-cache">Server-Side Disk Cache<a class="headerlink" href="#server-side-disk-cache" title="Permanent link">¶</a></h3>
+<p>The dashboard uses <strong>DiskCache</strong> (via the <code>diskcache</code> library) for persistent storage of computationally expensive plot objects.</p>
+<h4 id="umap-plot-caching">UMAP Plot Caching<a class="headerlink" href="#umap-plot-caching" title="Permanent link">¶</a></h4>
+<p>UMAP (Uniform Manifold Approximation and Projection) computations are expensive and are cached based on input parameters:</p>
+<p><strong>Cache Key Components:</strong>
+- Database snapshot fingerprint
+- Participant list (sorted)
+- Item list (sorted)
+- UMAP hyperparameters (n_neighbours, min_dist, distance_metric)
+- Normalization mode (none / mean_center / mean_center_col / residuals / zscore / zscore_col / l2 / mean_l2)
+- DensMAP flag
+- Pairs mode flag
+- Regional mapping flag</p>
+<p>Cache keys are hashed using MD5 to create unique identifiers.</p>
+<h4 id="group-comparison-plot-caching">Group Comparison Plot Caching<a class="headerlink" href="#group-comparison-plot-caching" title="Permanent link">¶</a></h4>
+<p>Group comparison plots are also cached separately for each database snapshot.</p>
+<h3 id="browser-side-storage-dash-dccstore">Browser-Side Storage (Dash dcc.Store)<a class="headerlink" href="#browser-side-storage-dash-dccstore" title="Permanent link">¶</a></h3>
+<p>The dashboard leverages Dash's <code>dcc.Store</code> component for client-side data persistence with three storage types:</p>
+<h4 id="memory-storage">Memory Storage<a class="headerlink" href="#memory-storage" title="Permanent link">¶</a></h4>
+<p>Temporary storage cleared when page is refreshed:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"UMAPgroup"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"UMAPparticipants"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="p">[])</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"UMAPitems"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="p">[])</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"UMAPGroupsForRF"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="p">{</span><span class="s2">"dataframe"</span><span class="p">:</span> <span class="o">...</span><span class="p">})</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"grammar_plots_UMAP"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"grammar_plots_item"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">,</span> <span class="n">data</span><span class="o">=...</span><span class="p">)</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"leiden-cluster-data"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">)</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"umap-hoverinfo-store"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">)</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"umap-render-trigger"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">)</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"umap-render-settings"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">)</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"clipboard-settings-store"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"memory"</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Use Cases:</strong>
+- Current UMAP group selections
+- Active participant/item selections
+- Plot data for current session
+- Clustering results
+- Temporary UI state</p>
+<h4 id="session-storage">Session Storage<a class="headerlink" href="#session-storage" title="Permanent link">¶</a></h4>
+<p>Persists across page refreshes within the same browser tab/window:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"last-rendered-item-plot"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"session"</span><span class="p">)</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"last-rendered-umap-plot"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"session"</span><span class="p">)</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"last-sociodemographic-settings"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"session"</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Use Cases:</strong>
+- Last rendered plots (survive refreshes of the same snapshot)
+- Sociodemographic plot settings
+- Active database version (one per tab)</p>
+<h4 id="local-storage">Local Storage<a class="headerlink" href="#local-storage" title="Permanent link">¶</a></h4>
+<p>Persists across browser sessions (stored in browser's localStorage):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"saved-item-settings"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"local"</span><span class="p">)</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"saved-umap-settings"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"local"</span><span class="p">)</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">dcc</span><span class="o">.</span><span class="n">Store</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"group-color-palette"</span><span class="p">,</span> <span class="n">storage_type</span><span class="o">=</span><span class="s2">"local"</span><span class="p">)</span>
+</code></pre></div>
+<p><strong>Use Cases:</strong>
+- User-saved settings and custom group colors
+- Persistent user preferences
+- Long-term storage across sessions</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright © 2026 Fabian Vetter
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://github.com/vetterf/bslvc-dashboard" target="_blank" rel="noopener" title="github.com" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"></path></svg>
+    </a>
+  
+    
+    
+    
+    
+      
+      
+    
+    <a href="https://www.uni-bamberg.de/en/eng-ling/" target="_blank" rel="noopener" title="www.uni-bamberg.de" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M271.9 20.2c-9.8-5.6-21.9-5.6-31.8 0l-224 128c-12.6 7.2-18.8 22-15.1 36S17.5 208 32 208h32v208l-51.2 38.4C4.7 460.4 0 469.9 0 480c0 17.7 14.3 32 32 32h448c17.7 0 32-14.3 32-32 0-10.1-4.7-19.6-12.8-25.6L448 416V208h32c14.5 0 27.2-9.8 30.9-23.8s-2.5-28.8-15.1-36l-224-128zM400 208v208h-64V208zm-112 0v208h-64V208zm-112 0v208h-64V208zm80-112a32 32 0 1 1 0 64 32 32 0 1 1 0-64"></path></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": [], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": true, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
